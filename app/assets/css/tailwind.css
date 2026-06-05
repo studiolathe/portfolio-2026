@@ -1,0 +1,157 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: 'Portfolio Phonic';
+  src: url('/fonts/Phonic-Regular.woff') format('woff');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Portfolio Sans';
+  src: url('/fonts/GeigyLLCondDuplexVarTrialWeb-[wght,slnt].woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+    font-family: 'OO Arketa Trial';
+    src: url('OOArketaTrial-Bold.woff2') format('woff2'),
+        url('OOArketaTrial-Bold.woff') format('woff');
+    font-weight: bold;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OO Arketa Trial Book';
+    src: url('OOArketaTrial-Book.woff2') format('woff2'),
+        url('OOArketaTrial-Book.woff') format('woff');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OO Arketa Trial';
+    src: url('OOArketaTrial-Light.woff2') format('woff2'),
+        url('OOArketaTrial-Light.woff') format('woff');
+    font-weight: 300;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OO Arketa Trial';
+    src: url('OOArketaTrial-Medium.woff2') format('woff2'),
+        url('OOArketaTrial-Medium.woff') format('woff');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OO Arketa Trial';
+    src: url('OOArketaTrial-Regular.woff2') format('woff2'),
+        url('OOArketaTrial-Regular.woff') format('woff');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OO Arketa Trial';
+    src: url('OOArketaTrial-Thin.woff2') format('woff2'),
+        url('OOArketaTrial-Thin.woff') format('woff');
+    font-weight: 100;
+    font-style: normal;
+    font-display: swap;
+}
+
+
+@theme {
+  --font-sans: 'OO Arketa Trial', 'Portfolio Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'OO Arketa Trial', 'Portfolio Phonic', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-body);
+    font-feature-settings: 'kern' 1;
+    font-kerning: normal;
+    word-spacing: 0.001em;
+    letter-spacing: -0.025em;
+  }
+  .router-link-exact-active {
+    /* text-decoration: underline; */
+  }
+}
+
+@utility heading-1 {
+  font-family: var(--font-sans);
+  font-size: var(--text-6xl);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-feature-settings: 'ss01' on;
+  @media (width >= 64rem) {
+    font-size: var(--text-8xl);
+  }
+  @media (width >= 80rem) {
+    font-size: var(--text-11xl);
+  }
+}
+
+@utility heading-2 {
+  font-family: var(--font-sans);
+  font-size: var(--text-4xl);
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  font-feature-settings: 'ss01' on;
+  font-variation-settings: 'wght' 450;
+  /* @media (width >= 64rem) {
+    font-size: var(--text-8xl);
+  }
+  @media (width >= 80rem) {
+    font-size: var(--text-11xl);
+  } */
+}
+
+@utility body-1 {
+  font-family: var(--font-body);
+  /* font-size: var(--text-body); */
+  line-height: 1.2;
+  /* letter-spacing: -0.025em; */
+}
+
+@layer utilities {
+  /* Combined utilities - weight + width */
+  .font-heading-bold {
+    font-variation-settings:
+      'wght' 550,
+      'wdth' 90,
+      'CNTR' 50;
+  }
+
+  .font-heading-regular {
+    font-variation-settings:
+      'wght' 350,
+      'wdth' 90,
+      'CNTR' 50;
+  }
+
+  .font-body-bold {
+    font-weight: 700;
+  }
+
+  .font-body-medium {
+    font-weight: 500;
+  }
+
+  .font-body-regular {
+    font-weight: 400;
+  }
+}
+
+.lucide {
+  stroke-width: 2px;
+}
