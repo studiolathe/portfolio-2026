@@ -87,6 +87,25 @@ watch(
   project,
   (next) => {
     if (next?.title) projectStore.setCurrentProject(next)
+
+    // Feed the pinned overlay. Runs during SSR setup too, so the image is in
+    // the Pinia payload on deep link and the overlay server-renders without
+    // a flash. Deliberately NOT cleared on unmount: it must survive the
+    // leave transition back home.
+    if (next) {
+      const heroUrl = next.heroImage?.asset?.url
+      projectStore.setActiveImage(
+        heroUrl
+          ? {
+              url: heroUrl,
+              width: next.heroImage.asset.metadata?.dimensions?.width,
+              height: next.heroImage.asset.metadata?.dimensions?.height,
+              alt: next.title || 'Project',
+              slug: next.slug?.current || '',
+            }
+          : null
+      )
+    }
   },
   { immediate: true }
 )

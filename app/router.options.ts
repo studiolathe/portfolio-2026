@@ -23,7 +23,12 @@ export default <RouterConfig>{
 
     const persistentSurfacePair =
       (isHome(to.path) && isProject(from.path)) ||
-      (isProject(to.path) && isHome(from.path))
+      (isProject(to.path) && isHome(from.path)) ||
+      // project -> project: the document scroll belongs to the home list
+      // sitting behind the stage; scrolling it to 0 here would lose the
+      // user's preserved home position. The stage's own scrollTop is reset
+      // by the page transition hook in app.vue.
+      (isProject(to.path) && isProject(from.path))
 
     if (persistentSurfacePair) {
       // Preserve scroll. The home's translateY handles row positioning.

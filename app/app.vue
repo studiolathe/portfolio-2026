@@ -6,7 +6,26 @@ const colorMode = useColorMode()
 // Transition name is decided by the page-direction plugin so it can also use
 // `from` (e.g. only delay the page slide when entering a project from '/').
 const transitionName = useState('page-transition-name', () => 'slide-page')
-const pageTransition = computed(() => ({ name: transitionName.value }))
+
+// Stage scroll handoff: pages scroll inside .page-stage, which persists
+// across routes, so a scrolled leaving page would otherwise leak its
+// scrollTop into the entering page. Zero the stage in the same tick the
+// leaving page goes absolute, and park the leaving page at its old offset
+// so neither page visibly jumps. Going home needs nothing: the home page
+// body is empty, so the stage clamps back to 0 once the leaving page
+// unmounts.
+function parkLeavingPage(el) {
+  const stage = document.querySelector('.page-stage')
+  if (!stage || !stage.scrollTop) return
+  if (route.path === '/') return
+  el.style.top = `-${stage.scrollTop}px`
+  stage.scrollTop = 0
+}
+
+const pageTransition = computed(() => ({
+  name: transitionName.value,
+  onBeforeLeave: parkLeavingPage,
+}))
 
 // Set color mode based on route
 // watch(
@@ -46,6 +65,10 @@ useHead({
     <main class="page page-stage">
       <NuxtPage :transition="pageTransition" :page-key="(route) => route.path" />
     </main>
+
+    <!-- Pinned active-project image. Lives outside the translated home-root
+         and the transitioning stage so position:fixed is viewport-true. -->
+    <ActiveProjectImage />
 
     <!-- <Footer /> -->
 

@@ -1,4 +1,8 @@
 <script setup lang="js">
+import { useProjectStore } from '~/stores/project'
+
+const projectStore = useProjectStore()
+
 const query = groq`{
   "info": *[_type == "infoPage"][0]{
     intro
@@ -100,6 +104,22 @@ function handleProjectClick(event, project) {
     selectedDy.value = TARGET_TOP_PX - rect.top
   }
   selectedSlug.value = slug
+
+  // Hand the overlay its image before the slug page's query resolves. Same
+  // raw asset URL as the row <img> so the browser cache makes handoffs
+  // seamless.
+  const heroUrl = project.heroImage?.asset?.url
+  projectStore.setActiveImage(
+    heroUrl
+      ? {
+          url: heroUrl,
+          width: project.heroImage.asset.metadata?.dimensions?.width,
+          height: project.heroImage.asset.metadata?.dimensions?.height,
+          alt: project.title || 'Project',
+          slug,
+        }
+      : null
+  )
 
   // Fire navigation immediately. The 600ms enter delay on the page slide
   // (and on the home X-translate) ensures the list scroll completes first.

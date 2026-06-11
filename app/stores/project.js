@@ -6,8 +6,22 @@ export const useProjectStore = defineStore('project', {
     currentProjectSlug: '',
     previewTitle: '',
     previewSlug: '',
+    // { url, width, height, alt, slug } for the pinned ActiveProjectImage
+    // overlay. Unlike currentProject*, this is never eagerly cleared on
+    // route change (Header/Footer clear currentProject* before the leave
+    // transition finishes) — it is only overwritten by the next project.
+    activeImage: null,
+    // Viewport rect of the clicked row's image, captured by HomeProjectIndex
+    // so the overlay can FLIP from it. Consumed once, then reset to null.
+    flipFromRect: null,
   }),
   actions: {
+    setActiveImage(image) {
+      this.activeImage = image
+    },
+    setFlipFromRect(rect) {
+      this.flipFromRect = rect
+    },
     setCurrentProject(project) {
       if (typeof project === 'string') {
         this.currentProjectTitle = project
