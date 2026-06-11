@@ -15,63 +15,95 @@
 }
 
 @font-face {
-    font-family: 'OO Arketa Trial';
-    src: url('OOArketaTrial-Bold.woff2') format('woff2'),
-        url('OOArketaTrial-Bold.woff') format('woff');
-    font-weight: bold;
-    font-style: normal;
-    font-display: swap;
+  font-family: 'Optima';
+  src:
+    url('/fonts/Optima-Regular.woff2') format('woff2'),
+    url('/fonts/Optima-Regular.woff') format('woff');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
-    font-family: 'OO Arketa Trial Book';
-    src: url('OOArketaTrial-Book.woff2') format('woff2'),
-        url('OOArketaTrial-Book.woff') format('woff');
-    font-weight: 500;
-    font-style: normal;
-    font-display: swap;
+  font-family: 'Optima';
+  src:
+    url('/fonts/Optima-Italic.woff2') format('woff2'),
+    url('/fonts/Optima-Italic.woff') format('woff');
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
 }
 
 @font-face {
-    font-family: 'OO Arketa Trial';
-    src: url('OOArketaTrial-Light.woff2') format('woff2'),
-        url('OOArketaTrial-Light.woff') format('woff');
-    font-weight: 300;
-    font-style: normal;
-    font-display: swap;
+  font-family: 'OO Arketa Trial';
+  src:
+    url('/fonts/OOArketaTrial-Bold.woff2') format('woff2'),
+    url('/fonts/OOArketaTrial-Bold.woff') format('woff');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
-    font-family: 'OO Arketa Trial';
-    src: url('OOArketaTrial-Medium.woff2') format('woff2'),
-        url('OOArketaTrial-Medium.woff') format('woff');
-    font-weight: 500;
-    font-style: normal;
-    font-display: swap;
+  font-family: 'OO Arketa Trial Book';
+  src:
+    url('/fonts/OOArketaTrial-Book.woff2') format('woff2'),
+    url('/fonts/OOArketaTrial-Book.woff') format('woff');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
-    font-family: 'OO Arketa Trial';
-    src: url('OOArketaTrial-Regular.woff2') format('woff2'),
-        url('OOArketaTrial-Regular.woff') format('woff');
-    font-weight: normal;
-    font-style: normal;
-    font-display: swap;
+  font-family: 'OO Arketa Trial';
+  src:
+    url('/fonts/OOArketaTrial-Light.woff2') format('woff2'),
+    url('/fonts/OOArketaTrial-Light.woff') format('woff');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
-    font-family: 'OO Arketa Trial';
-    src: url('OOArketaTrial-Thin.woff2') format('woff2'),
-        url('OOArketaTrial-Thin.woff') format('woff');
-    font-weight: 100;
-    font-style: normal;
-    font-display: swap;
+  font-family: 'OO Arketa Trial';
+  src:
+    url('/fonts/OOArketaTrial-Medium.woff2') format('woff2'),
+    url('/fonts/OOArketaTrial-Medium.woff') format('woff');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
 }
 
+@font-face {
+  font-family: 'OO Arketa Trial';
+  src:
+    url('/fonts/OOArketaTrial-Regular.woff2') format('woff2'),
+    url('/fonts/OOArketaTrial-Regular.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OO Arketa Trial';
+  src:
+    url('/fonts/OOArketaTrial-Thin.woff2') format('woff2'),
+    url('/fonts/OOArketaTrial-Thin.woff') format('woff');
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
 
 @theme {
-  --font-sans: 'OO Arketa Trial', 'Portfolio Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-body: 'OO Arketa Trial', 'Portfolio Phonic', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans:
+    'Optima', 'OO Arketa Trial', 'Portfolio Sans', 'Inter', system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+  --font-body:
+    'Optima', 'OO Arketa Trial', 'Portfolio Phonic', 'Inter', system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+
+  /* Shared page-transition ease used for project click → page slide. */
+  --ease-portfolio: cubic-bezier(0.86, 0, 0.07, 1);
 }
 
 @layer base {
@@ -80,7 +112,8 @@
     font-feature-settings: 'kern' 1;
     font-kerning: normal;
     word-spacing: 0.001em;
-    letter-spacing: -0.025em;
+    /* letter-spacing: -0.025em; */
+    letter-spacing: 0.025em;
   }
   .router-link-exact-active {
     /* text-decoration: underline; */
@@ -154,4 +187,105 @@
 
 .lucide {
   stroke-width: 2px;
+}
+
+/* Page stage: a fixed, full-viewport pane that the active NuxtPage occupies
+   so /projects/:slug, /info, /artifacts can center their content over the
+   whole screen. The persistent home sits behind and is hidden once the page
+   slides in (it only needs to be visible during the transition itself).
+   overflow-x: clip keeps the off-stage page from showing horizontal
+   scrollbars during the slide; pointer-events pass-through on the wrapper
+   lets the home receive clicks while NuxtPage is empty on '/'. */
+.page-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow-x: clip;
+  overflow-y: auto;
+  pointer-events: none;
+}
+.page-stage > * {
+  pointer-events: auto;
+}
+
+/* slide-page: new page slides in from the right while the existing page is
+   pushed off to the left. The leaving page is taken out of flow so the
+   entering page can occupy its natural height. */
+.slide-page-enter-active,
+.slide-page-leave-active {
+  transition: transform 1600ms var(--ease-portfolio);
+  will-change: transform;
+}
+
+.slide-page-leave-active {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+}
+
+.slide-page-enter-active {
+  position: relative;
+  z-index: 2;
+}
+
+.slide-page-enter-from {
+  transform: translateX(100%);
+}
+
+.slide-page-leave-to {
+  transform: translateX(-100%);
+}
+
+/* Deferred-enter variant: identical to slide-page but the entering page waits
+   600ms before sliding in. Used when navigating '/' → '/projects/:slug' so the
+   project list's Y-scroll/sibling-fade (600ms) can complete first; the home
+   component's translateX picks up a matching delay (see HomeProjectIndex). */
+.slide-page-deferred-enter-active {
+  transition: transform 1600ms var(--ease-portfolio) 600ms;
+  will-change: transform;
+  position: relative;
+  z-index: 2;
+}
+
+.slide-page-deferred-leave-active {
+  transition: transform 1600ms var(--ease-portfolio) 600ms;
+  will-change: transform;
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+}
+
+.slide-page-deferred-enter-from {
+  transform: translateX(100%);
+}
+
+.slide-page-deferred-leave-to {
+  transform: translateX(-100%);
+}
+
+/* Backward variant: incoming page enters from the left while the current page
+   is pushed off to the right. Used when navigating "up" (e.g. project → /). */
+.slide-page-back-enter-active,
+.slide-page-back-leave-active {
+  transition: transform 1600ms var(--ease-portfolio);
+  will-change: transform;
+}
+
+.slide-page-back-leave-active {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+}
+
+.slide-page-back-enter-active {
+  position: relative;
+  z-index: 2;
+}
+
+.slide-page-back-enter-from {
+  transform: translateX(-100%);
+}
+
+.slide-page-back-leave-to {
+  transform: translateX(100%);
 }

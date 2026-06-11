@@ -38,10 +38,10 @@ export const project = defineType({
       type: "array",
       name: "assets",
       of: [
-        defineArrayMember({
-          type: "mux.video",
-          name: "video",
-        }),
+        // defineArrayMember({
+        //   type: "mux.video",
+        //   name: "video",
+        // }),
         defineArrayMember({
           type: "image",
           name: "image",

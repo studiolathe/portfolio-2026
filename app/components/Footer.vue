@@ -16,9 +16,8 @@ watch(
 </script>
 
 <template>
-  <footer class="site-footer fixed bottom-0 z-100 grid w-full grid-cols-12 p-2">
-    <div class="flex-1 tabular-nums">
-      <!-- <p>©2012-2026</p> -->
+  <footer class="site-footer fixed right-0 bottom-0 z-100 flex p-4">
+    <div class="tabular-nums">
       <Clock />
     </div>
   </footer>

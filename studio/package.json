@@ -1,0 +1,17 @@
+{
+  "name": "portfolio-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sanity Studio for the portfolio site. Dependencies are hoisted from the parent project's node_modules.",
+  "scripts": {
+    "dev": "sanity dev --port 3333",
+    "build": "sanity build",
+    "deploy": "sanity deploy"
+  },
+  "dependencies": {
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "sanity": "^5.4.0",
+    "styled-components": "^6.3.8"
+  }
+}

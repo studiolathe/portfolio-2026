@@ -25,7 +25,20 @@ export default defineNuxtConfig({
     classSuffix: '', // Ensures the module uses the simple 'dark' class (e.g., <html class="dark">)
   },
   app: {
-    pageTransition: { name: 'fade-in', mode: 'out-in' },
+    // Parallel transition (no `mode: 'out-in'`) so the leaving page is pushed
+    // off-left while the entering page slides in from the right.
+    pageTransition: { name: 'slide-page' },
+  },
+  nitro: {
+    // Proxy Sanity Studio (running locally via `npm run studio`) so it's
+    // reachable at http://localhost:3000/studio during dev.
+    devProxy: {
+      '/studio': {
+        target: 'http://localhost:3333',
+        changeOrigin: true,
+        ws: true,
+      },
+    },
   },
   // runtimeConfig: {
   //   sanity: {

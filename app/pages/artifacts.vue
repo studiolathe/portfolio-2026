@@ -108,6 +108,7 @@ function shuffleInPlace(arr) {
 }
 
 const gridItems = ref([])
+const isStaggerActive = ref(false)
 
 function buildGridItems(projects) {
   return (projects || []).flatMap((project) => {
@@ -153,6 +154,13 @@ watch(
 
 onMounted(() => {
   setGridItems(data.value?.projects, true)
+  // Wait for the shuffled order to render, then flip the class that
+  // triggers the staggered keyframe so items animate in their final slots.
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      isStaggerActive.value = true
+    })
+  })
 })
 
 watch(isInView, (inView) => {
@@ -163,7 +171,7 @@ watch(isInView, (inView) => {
 </script>
 
 <template>
-  <section class="grid grid-cols-12 justify-end gap-2 p-2 pt-100">
+  <section class="relative grid min-h-screen grid-cols-12 gap-2 p-8">
     <div class="fixed top-2 right-2 z-130">
       <div
         ref="densityTrackRef"
@@ -206,7 +214,7 @@ watch(isInView, (inView) => {
         </div>
       </div>
     </div>
-    <div
+    <!-- <div
       v-if="data?.projects?.length"
       class="col-span-12 flex flex-col gap-2 pt-20"
       :class="viewMode === 'grid' ? 'lg:col-span-2' : ''"
@@ -226,19 +234,21 @@ watch(isInView, (inView) => {
           <ProjectCard :project="project" class="col-span-12" />
         </div>
       </div>
-    </div>
+    </div> -->
 
     <div
       v-if="viewMode === 'grid' && gridItems.length"
-      class="col-span-full md:col-span-6 md:col-start-4 grid items-start gap-10"
+      class="artifacts-grid col-span-full grid items-start gap-10"
+      :class="{ 'is-stagger-active': isStaggerActive }"
       :style="{ gridTemplateColumns: `repeat(${gridColumnCount}, minmax(0, 1fr))` }"
       @mouseleave="projectStore.clearPreviewProject()"
     >
       <NuxtLink
-        v-for="item in gridItems"
+        v-for="(item, index) in gridItems"
         :key="item.key"
         :to="`/projects/${item.project?.slug?.current}`"
-        class="group block w-full overflow-hidden bg-black/5"
+        class="artifact-item group block w-full overflow-hidden bg-black/5"
+        :style="{ '--stagger-delay': `${index * 35}ms` }"
         @mouseenter="projectStore.setPreviewProject(item.project)"
       >
         <img
@@ -247,13 +257,13 @@ watch(isInView, (inView) => {
           :alt="item.project?.title || 'Project asset'"
           :width="item.asset?.asset?.metadata?.dimensions?.width"
           :height="item.asset?.asset?.metadata?.dimensions?.height"
-          class="block h-auto max-w-full w-full transition-transform duration-300 group-hover:scale-105"
+          class="block h-auto w-full max-w-full transition-transform duration-300 group-hover:scale-105"
           loading="lazy"
         />
         <video
           v-else-if="item.url && !item.isImage"
           :src="item.url"
-          class="block h-auto max-w-full w-full"
+          class="block h-auto w-full max-w-full"
           muted
           playsinline
           autoplay
@@ -293,7 +303,7 @@ watch(isInView, (inView) => {
 
 .density-tick {
   width: 2px;
-  height: 2px;
+  height: 10px;
   background: #c6c6c6;
   border: 0;
   padding: 0;
@@ -308,5 +318,29 @@ watch(isInView, (inView) => {
 
 .density-tick.is-active {
   background: #000;
+}
+
+/* Stagger-in for the artifacts grid. Items start hidden; the parent flips
+   `.is-stagger-active` on mount (after the shuffle), which runs the keyframe
+   with a per-item delay set via the `--stagger-delay` custom property. */
+.artifact-item {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.artifacts-grid.is-stagger-active > .artifact-item {
+  animation: artifact-stagger-in 700ms var(--ease-portfolio) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+@keyframes artifact-stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 </style>

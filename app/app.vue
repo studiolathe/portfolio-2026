@@ -3,6 +3,11 @@ const route = useRoute()
 
 const colorMode = useColorMode()
 
+// Transition name is decided by the page-direction plugin so it can also use
+// `from` (e.g. only delay the page slide when entering a project from '/').
+const transitionName = useState('page-transition-name', () => 'slide-page')
+const pageTransition = computed(() => ({ name: transitionName.value }))
+
 // Set color mode based on route
 // watch(
 //   () => route.path,
@@ -29,31 +34,23 @@ useHead({
   <div class="">
     <Header />
 
-    <main class="page">
-      <NuxtPage :page-key="(route) => route.matched?.[0]?.path || route.path" />
+    <!-- HomeProjectIndex is mounted at the layout level so it persists across
+         /  and /projects/:slug. It sits in normal flow (document scroll for
+         the project list); we just translate it -50vw when a project is
+         active and remove the translate when returning home. -->
+    <HomeProjectIndex />
+
+    <!-- NuxtPage hosts the active page (projects, info, artifacts). The stage
+         covers the full viewport so each page can center its content over the
+         whole screen; the home animates underneath during the slide. -->
+    <main class="page page-stage">
+      <NuxtPage :transition="pageTransition" :page-key="(route) => route.path" />
     </main>
 
-    <Footer />
+    <!-- <Footer /> -->
 
     <NuxtRouteAnnouncer />
   </div>
 </template>
 
-<style>
-.fade-in-enter-active,
-.fade-in-leave-active {
-  transition: all 0.35s ease-in-out;
-}
-.fade-in-enter-from {
-  opacity: 0;
-  transform: translateY(20px);
-}
-.fade-in-enter-to {
-  opacity: 1;
-  transform: translateY(0);
-}
-.fade-in-leave-to {
-  opacity: 0;
-  transform: translateY(-20px);
-}
-</style>
+<style></style>
