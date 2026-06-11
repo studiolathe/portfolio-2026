@@ -14,6 +14,10 @@ export const useProjectStore = defineStore('project', {
     // Viewport rect of the clicked row's image, captured by HomeProjectIndex
     // so the overlay can FLIP from it. Consumed once, then reset to null.
     flipFromRect: null,
+    // Slug whose row image is hidden while the overlay owns the visual.
+    // Set on click / deep link; cleared by the overlay once its reverse
+    // FLIP back to the row has finished, so the swap is invisible.
+    hiddenRowSlug: '',
   }),
   actions: {
     setActiveImage(image) {
@@ -21,6 +25,9 @@ export const useProjectStore = defineStore('project', {
     },
     setFlipFromRect(rect) {
       this.flipFromRect = rect
+    },
+    setHiddenRowSlug(slug) {
+      this.hiddenRowSlug = slug || ''
     },
     setCurrentProject(project) {
       if (typeof project === 'string') {

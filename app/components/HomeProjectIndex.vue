@@ -31,7 +31,7 @@ const TARGET_TOP_PX = 32
 // Forward sequence (`/ → /projects/:slug`):
 //   t=0     project list begins translating Y so the selected row aligns to
 //           TARGET_TOP_PX and siblings fade out (600ms, no delay).
-//   t=600   home root begins translating X by -50vw, and the <NuxtPage> body
+//   t=600   home root begins translating X off-stage, and the <NuxtPage> body
 //           begins sliding in from the right. Both share the same 1600ms
 //           duration / ease and the same 600ms delay so they stay glued.
 //   t=2200  everything settled.
@@ -56,13 +56,11 @@ const activeSlug = computed(
   () => selectedSlug.value || (isProjectActive.value ? route.params.slug : '') || ''
 )
 
-// Home root X translate:
-//   - /projects/*     : -50vw (project body occupies the right half)
-//   - /info, /artifacts: -100vw (home is fully off-stage)
-//   - everything else : 0
+// Home root X translate. Fully off-stage for every non-home route: the
+// pinned ActiveProjectImage overlay owns the visible image on /projects/*,
+// so nothing needs to peek out of a sliver anymore.
 const homeTransform = computed(() => {
-  if (isProjectActive.value) return 'translateX(-88vw)'
-  if (isOffStageRoute.value) return 'translateX(-100vw)'
+  if (isProjectActive.value || isOffStageRoute.value) return 'translateX(-100vw)'
   return 'translateX(0)'
 })
 
@@ -102,8 +100,16 @@ function handleProjectClick(event, project) {
   if (item) {
     const rect = item.getBoundingClientRect()
     selectedDy.value = TARGET_TOP_PX - rect.top
+
+    // FLIP handoff: capture the row image's viewport rect for the overlay,
+    // then hide the row image this same frame — the overlay renders at the
+    // identical rect with the identically-cached image, so the swap is
+    // invisible. The overlay clears hiddenRowSlug after its reverse flight.
+    const imgBox = item.querySelector('[data-row-image]')
+    if (imgBox) projectStore.setFlipFromRect(imgBox.getBoundingClientRect().toJSON())
   }
   selectedSlug.value = slug
+  projectStore.setHiddenRowSlug(slug)
 
   // Hand the overlay its image before the slug page's query resolves. Same
   // raw asset URL as the row <img> so the browser cache makes handoffs
@@ -128,31 +134,28 @@ function handleProjectClick(event, project) {
 
 watch(
   () => route.path,
-  async (path) => {
+  (path) => {
     // Returning to /, or sideways to /info or /artifacts: clear the active
-    // project so the list snaps back to its natural state.
+    // project so the list snaps back to its natural state. On '/' the row
+    // image stays hidden (hiddenRowSlug) until the overlay's reverse FLIP
+    // lands on it; on the off-stage routes the overlay just disappears, so
+    // reveal the row image immediately.
     if (path === '/' || path === '/info' || path === '/artifacts') {
       selectedSlug.value = ''
       selectedDy.value = 0
+      if (path !== '/') projectStore.setHiddenRowSlug('')
       return
     }
 
-    // Direct navigation to /projects/:slug (refresh, deep link). We need to
-    // measure the matching row after it renders so the list can position it
-    // at the top. DOM is client-only — skip during SSR.
+    // Direct navigation to /projects/:slug (refresh, deep link). The overlay
+    // renders pinned on its own — no row measurement needed (it used to race
+    // the stagger-in animation and scroll restoration). selectedDy stays 0,
+    // so a later back-nav targets the row's natural position.
     if (path.startsWith('/projects/') && !selectedSlug.value) {
       const slug = route.params.slug
       if (!slug) return
-
-      if (import.meta.client) {
-        await nextTick()
-        const itemEl = document.querySelector(`[data-project-item][data-slug="${slug}"]`)
-        if (itemEl) {
-          const rect = itemEl.getBoundingClientRect()
-          selectedDy.value = TARGET_TOP_PX - rect.top
-        }
-      }
       selectedSlug.value = slug
+      projectStore.setHiddenRowSlug(slug)
     }
   },
   { immediate: true }
@@ -208,7 +211,11 @@ watch(
                 <p v-if="project.client" class="text-black/55">{{ project.client }}</p>
                 <p v-if="project.year" class="text-black/55">{{ project.year }}</p>
               </div>
-              <div class="w-36 shrink-0 overflow-hidden bg-black/5">
+              <div
+                data-row-image
+                class="w-36 shrink-0 overflow-hidden bg-black/5"
+                :class="{ invisible: projectStore.hiddenRowSlug === project.slug?.current }"
+              >
                 <img
                   v-if="project.heroImage?.asset?.url"
                   :src="project.heroImage.asset.url"
