@@ -47,6 +47,22 @@ function cancelFlight() {
   activeAnimations = []
 }
 
+// Animation.finished promises only resolve on a rendering opportunity, which
+// never comes while the tab is hidden — so completion is also detected by
+// polling playState on a timer (timers keep ticking, just throttled, when
+// hidden). 'idle' covers animations cancelled by a superseding flight.
+function waitForFlight(anims, expectedMs) {
+  const settled = () =>
+    anims.every((anim) => anim.playState === 'finished' || anim.playState === 'idle')
+  return Promise.race([
+    Promise.allSettled(anims.map((anim) => anim.finished)),
+    new Promise((resolve) => {
+      const tick = () => (settled() ? resolve() : setTimeout(tick, 200))
+      setTimeout(tick, expectedMs + 100)
+    }),
+  ])
+}
+
 // Flies the overlay between the pinned spot and a row offset (dx/dy are the
 // row rect relative to the pinned spot). Resolves true if this flight ran to
 // completion without being superseded by a newer one.
@@ -81,7 +97,7 @@ async function fly({ dx, dy, reverse }) {
   })
   activeAnimations = [yAnim, xAnim]
 
-  await Promise.allSettled([yAnim.finished, xAnim.finished])
+  await waitForFlight([yAnim, xAnim], (reverse ? 0 : Y_MS) + X_MS)
   return id === flightId
 }
 

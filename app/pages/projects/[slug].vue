@@ -116,10 +116,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- The page is sized to the full viewport (see .page-stage) so content
-       can be centered over the whole screen. The persistent <HomeProjectIndex/>
-       sits behind during the slide and is covered once the page is in place. -->
   <div class="project-page relative min-h-screen w-screen bg-white pb-24">
+    <!-- This comment must live inside the root div: a sibling comment makes
+         the page multi-root, which breaks the page transition.
+         The page is sized to the full viewport (see .page-stage) so content
+         can be centered over the whole screen. The persistent
+         <HomeProjectIndex/> sits behind during the slide and is covered once
+         the page is in place. -->
     <div v-if="pending" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Loading project…</div>
     <div v-else-if="error" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Unable to load project.</div>
 
