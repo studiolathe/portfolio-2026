@@ -8,5 +8,5 @@ definePageMeta({
 </script>
 
 <template>
-  <div aria-hidden="true" />
+  <div aria-hidden="true" data-index-page />
 </template>

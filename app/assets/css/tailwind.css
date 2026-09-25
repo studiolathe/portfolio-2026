@@ -96,10 +96,13 @@
 
 @theme {
   --font-sans:
-    'Optima', 'OO Arketa Trial', 'Portfolio Sans', 'Inter', system-ui, -apple-system, 'Segoe UI',
+     'Optima', 'Portfolio Sans', 'OO Arketa Trial', 'Inter', system-ui, -apple-system, 'Segoe UI',
     sans-serif;
   --font-body:
-    'Optima', 'OO Arketa Trial', 'Portfolio Phonic', 'Inter', system-ui, -apple-system, 'Segoe UI',
+     'Optima', 'Portfolio Sans', 'OO Arketa Trial', 'Inter', system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+  --font-mono:
+     'OO Arketa Trial', 'Optima', 'Portfolio Phonic', 'Inter', system-ui, -apple-system, 'Segoe UI',
     sans-serif;
 
   /* Shared page-transition ease used for project click → page slide. */
@@ -191,10 +194,10 @@
 
 /* Page stage: a fixed, full-viewport pane that the active NuxtPage occupies
    so /projects/:slug, /info, /artifacts can center their content over the
-   whole screen. The persistent home sits behind and is hidden once the page
-   slides in (it only needs to be visible during the transition itself).
-   overflow-x: clip keeps the off-stage page from showing horizontal
-   scrollbars during the slide; pointer-events pass-through on the wrapper
+   whole screen. It stacks above the persistent home so project pages can
+   overlay it. overflow-x: clip stops wide media from showing horizontal
+   scrollbars; overscroll-behavior stops overlay scrolling from chaining
+   into the home's window scroll; pointer-events pass-through on the wrapper
    lets the home receive clicks while NuxtPage is empty on '/'. */
 .page-stage {
   position: fixed;
@@ -202,90 +205,82 @@
   z-index: 20;
   overflow-x: clip;
   overflow-y: auto;
+  overscroll-behavior: contain;
   pointer-events: none;
 }
 .page-stage > * {
   pointer-events: auto;
 }
 
-/* slide-page: new page slides in from the right while the existing page is
-   pushed off to the left. The leaving page is taken out of flow so the
-   entering page can occupy its natural height. */
-.slide-page-enter-active,
-.slide-page-leave-active {
-  transition: transform 1600ms var(--ease-portfolio);
-  will-change: transform;
+/* fade-page (out-in): the leaving page's `[data-seq]` blocks fade out and
+   push down one row after another, then the entering page's blocks fade in
+   and rise into place in the same order. Per-element delays come from
+   assignSequence() in utils/pageSequence.js, which also holds the matching
+   JS timings. */
+:root {
+  --seq-item-ms: 400ms;
+  --seq-total-ms: 750ms;
+  --seq-shift: 10px;
 }
 
-.slide-page-leave-active {
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --seq-shift: 0px;
+  }
+}
+
+.fade-page-enter-active [data-seq],
+.fade-page-leave-active [data-seq],
+.home-root [data-seq] {
+  transition:
+    opacity var(--seq-item-ms) ease,
+    transform var(--seq-item-ms) ease;
+  transition-delay: var(--seq-delay, 0ms);
+}
+
+.fade-page-enter-from [data-seq],
+.fade-page-leave-to [data-seq],
+.home-root.is-hidden [data-seq] {
+  opacity: 0;
+  transform: translateY(var(--seq-shift));
+}
+
+/* Absolute so the leaving page can be parked at its scroll offset while the
+   stage scroll resets (see parkLeavingPage in app.vue). */
+.fade-page-leave-active {
   position: absolute;
   inset: 0 0 auto 0;
-  z-index: 1;
 }
 
-.slide-page-enter-active {
-  position: relative;
-  z-index: 2;
+/* Project overlay: slides up from the bottom over the home on enter, and
+   back down on leave (Back / Escape). Leaving by scrolling it out of the top
+   skips this entirely (see onLeave in app.vue). */
+.project-overlay.fade-page-enter-active,
+.project-overlay.fade-page-leave-active {
+  transition: transform var(--seq-total-ms) var(--ease-portfolio);
 }
 
-.slide-page-enter-from {
-  transform: translateX(100%);
+.project-overlay.fade-page-enter-from,
+.project-overlay.fade-page-leave-to {
+  transform: translateY(100vh);
 }
 
-.slide-page-leave-to {
-  transform: translateX(-100%);
+@media (prefers-reduced-motion: reduce) {
+  .project-overlay.fade-page-enter-active,
+  .project-overlay.fade-page-leave-active {
+    transition: none;
+  }
 }
 
-/* Deferred-enter variant: identical to slide-page but the entering page waits
-   600ms before sliding in. Used when navigating '/' → '/projects/:slug' so the
-   project list's Y-scroll/sibling-fade (600ms) can complete first; the home
-   component's translateX picks up a matching delay (see HomeProjectIndex). */
-.slide-page-deferred-enter-active {
-  transition: transform 1600ms var(--ease-portfolio) 600ms;
-  will-change: transform;
-  position: relative;
-  z-index: 2;
+/* Once the home's content has sequenced out it also has to stop taking
+   clicks. visibility flips after the sequence finishes and immediately when
+   the home comes back. */
+.home-root {
+  transition: visibility 0s linear 0s;
 }
 
-.slide-page-deferred-leave-active {
-  transition: transform 1600ms var(--ease-portfolio) 600ms;
-  will-change: transform;
-  position: absolute;
-  inset: 0 0 auto 0;
-  z-index: 1;
-}
-
-.slide-page-deferred-enter-from {
-  transform: translateX(100%);
-}
-
-.slide-page-deferred-leave-to {
-  transform: translateX(-100%);
-}
-
-/* Backward variant: incoming page enters from the left while the current page
-   is pushed off to the right. Used when navigating "up" (e.g. project → /). */
-.slide-page-back-enter-active,
-.slide-page-back-leave-active {
-  transition: transform 1600ms var(--ease-portfolio);
-  will-change: transform;
-}
-
-.slide-page-back-leave-active {
-  position: absolute;
-  inset: 0 0 auto 0;
-  z-index: 1;
-}
-
-.slide-page-back-enter-active {
-  position: relative;
-  z-index: 2;
-}
-
-.slide-page-back-enter-from {
-  transform: translateX(-100%);
-}
-
-.slide-page-back-leave-to {
-  transform: translateX(100%);
+.home-root.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear var(--seq-total-ms);
 }

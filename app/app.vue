@@ -3,29 +3,47 @@ const route = useRoute()
 
 const colorMode = useColorMode()
 
-// Transition name is decided by the page-direction plugin so it can also use
-// `from` (e.g. only delay the page slide when entering a project from '/').
-const transitionName = useState('page-transition-name', () => 'slide-page')
-
 // Stage scroll handoff: pages scroll inside .page-stage, which persists
 // across routes, so a scrolled leaving page would otherwise leak its
-// scrollTop into the entering page. Zero the stage in the same tick the
-// leaving page goes absolute, and park the leaving page at its old offset
-// so neither page visibly jumps. Going home needs nothing: the home page
-// body is empty, so the stage clamps back to 0 once the leaving page
-// unmounts.
+// scrollTop into the entering page. Clip the leaving page to one viewport
+// scrolled to where the stage was, then zero the stage, so nothing visibly
+// jumps and only what was on screen animates out (the project overlay
+// slides down as a single screen rather than dragging earlier content in).
 function parkLeavingPage(el) {
   const stage = document.querySelector('.page-stage')
-  if (!stage || !stage.scrollTop) return
-  if (route.path === '/') return
-  el.style.top = `-${stage.scrollTop}px`
+  if (!stage) return
+  const offset = stage.scrollTop
+  el.style.height = '100vh'
+  el.style.overflow = 'hidden'
+  el.scrollTop = offset
   stage.scrollTop = 0
 }
 
-const pageTransition = computed(() => ({
-  name: transitionName.value,
-  onBeforeLeave: parkLeavingPage,
-}))
+const router = useRouter()
+
+// Explicit timings because the visible motion is on `[data-seq]` children,
+// not the page element Vue would otherwise watch for transitionend.
+const pageTransition = {
+  name: 'fade-page',
+  mode: 'out-in',
+  duration: { enter: SEQ_TOTAL_MS },
+  onBeforeLeave(el) {
+    assignSequence(el)
+    parkLeavingPage(el)
+  },
+  // Nothing to wait for when opening a project from '/' (only the empty
+  // index page leaves, and the home stays visible under the overlay) or when
+  // a project overlay has already been scrolled out of the top.
+  onLeave(el, done) {
+    const isIndex = el.hasAttribute('data-index-page')
+    const toProject = router.currentRoute.value.path.startsWith('/projects/')
+    if ((isIndex && toProject) || el.hasAttribute('data-scrolled-out')) done()
+    else setTimeout(done, SEQ_TOTAL_MS)
+  },
+  onEnter(el) {
+    assignSequence(el)
+  },
+}
 
 // Set color mode based on route
 // watch(
@@ -54,23 +72,19 @@ useHead({
     <Header />
 
     <!-- HomeProjectIndex is mounted at the layout level so it persists across
-         /  and /projects/:slug. It sits in normal flow (document scroll for
-         the project list); we just translate it -50vw when a project is
-         active and remove the translate when returning home. -->
+         every route. It sits in normal flow (document scroll for the grid),
+         stays visible under the project overlay, and sequences out for
+         other pages. -->
     <HomeProjectIndex />
 
     <!-- NuxtPage hosts the active page (projects, info, artifacts). The stage
          covers the full viewport so each page can center its content over the
-         whole screen; the home animates underneath during the slide. -->
+         whole screen. -->
     <main class="page page-stage">
       <NuxtPage :transition="pageTransition" :page-key="(route) => route.path" />
     </main>
 
-    <!-- Pinned active-project image. Lives outside the translated home-root
-         and the transitioning stage so position:fixed is viewport-true. -->
-    <ActiveProjectImage />
-
-    <!-- <Footer /> -->
+    <Footer />
 
     <NuxtRouteAnnouncer />
   </div>

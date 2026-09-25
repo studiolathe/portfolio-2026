@@ -55,28 +55,46 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="grid grid-cols-12 gap-6 px-2 py-24">
+  <section class="grid grid-cols-12 gap-6 px-3 py-24">
     <page-header class="col-span-full md:col-span-6 md:col-start-4">
-      <h1 class="text-center text-sm">
+      <h1 data-seq class="text-center text-sm">
         <template v-for="(line, index) in typedHaiku.split('\n')" :key="`${line}-${index}`">
           {{ line }}<br v-if="index < typedHaiku.split('\n').length - 1" />
         </template>
       </h1>
     </page-header>
-    <div class="text-sm col-span-full md:col-span-6 md:col-start-4">
-      <div class="pl-10" v-if="data?.bio">
+    <div class="text-sm col-span-full md:col-span-6">
+      <div data-seq class="pl-10" v-if="data?.bio">
         <p>Bio</p>
       </div>
-      <div class="pb-12" v-if="data?.bio">
+      <div data-seq class="pb-12 md:max-w-[46ch]" v-if="data?.bio">
         <div class="">
           <SanityContent :value="data.bio" />
         </div>
       </div>
-      <div class="pl-10" v-if="data?.bio">
+    </div>
+    <div class="text-sm col-span-6 md:col-span-2">
+      <div data-seq class="pl-10" v-if="data?.cv">
         <p>C.V.</p>
       </div>
-      <div class="[&_li]:pb-2" v-if="data?.cv" >
+      <div data-seq class="[&_li]:pb-2" v-if="data?.cv">
         <SanityContent :value="data.cv" />
+      </div>
+    </div>
+    <div class="text-sm col-span-6 md:col-span-2">
+      <div data-seq class="pl-10" v-if="data?.services">
+        <p>Services</p>
+      </div>
+      <div data-seq class="[&_ul]:pb-2" v-if="data?.services">
+        <SanityContent :value="data.services" />
+      </div>
+    </div>
+    <div class="text-sm col-span-6 md:col-span-2">
+      <div data-seq class="pl-10" v-if="data?.clients">
+        <p>Clients</p>
+      </div>
+      <div data-seq class="[&_ul]:pb-2" v-if="data?.clients">
+        <SanityContent :value="data.clients" />
       </div>
     </div>
   </section>

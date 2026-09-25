@@ -21,9 +21,6 @@ const query = groq`{
     year,
     client,
     description,
-    heroImage{
-      asset->{url, metadata{dimensions}}
-    },
     assets[]{
       _key,
       _type,
@@ -87,25 +84,6 @@ watch(
   project,
   (next) => {
     if (next?.title) projectStore.setCurrentProject(next)
-
-    // Feed the pinned overlay. Runs during SSR setup too, so the image is in
-    // the Pinia payload on deep link and the overlay server-renders without
-    // a flash. Deliberately NOT cleared on unmount: it must survive the
-    // leave transition back home.
-    if (next) {
-      const heroUrl = next.heroImage?.asset?.url
-      projectStore.setActiveImage(
-        heroUrl
-          ? {
-              url: heroUrl,
-              width: next.heroImage.asset.metadata?.dimensions?.width,
-              height: next.heroImage.asset.metadata?.dimensions?.height,
-              alt: next.title || 'Project',
-              slug: next.slug?.current || '',
-            }
-          : null
-      )
-    }
   },
   { immediate: true }
 )
@@ -113,57 +91,91 @@ watch(
 onUnmounted(() => {
   projectStore.clearCurrentProject()
 })
+
+const router = useRouter()
+
+function onKeydown(event) {
+  if (event.key === 'Escape') router.push('/')
+}
+
+// Scrolling past the end of the panel carries it up out of the top through
+// the transparent spacer below it. Once it has fully left the viewport the
+// index is already showing, so close without a leave animation.
+const scrolledOut = ref(false)
+let stage = null
+
+function onStageScroll() {
+  if (scrolledOut.value || !stage) return
+  const maxScroll = stage.scrollHeight - stage.clientHeight
+  if (maxScroll > 0 && stage.scrollTop >= maxScroll - 1) {
+    scrolledOut.value = true
+    router.push('/')
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  stage = document.querySelector('.page-stage')
+  stage?.addEventListener('scroll', onStageScroll, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  stage?.removeEventListener('scroll', onStageScroll)
+})
 </script>
 
 <template>
-  <div class="project-page relative min-h-screen w-screen bg-white pb-24">
+  <div class="project-overlay w-screen" :data-scrolled-out="scrolledOut || undefined">
     <!-- This comment must live inside the root div: a sibling comment makes
          the page multi-root, which breaks the page transition.
-         The page is sized to the full viewport (see .page-stage) so content
-         can be centered over the whole screen. The persistent
-         <HomeProjectIndex/> sits behind during the slide and is covered once
-         the page is in place. -->
-    <div v-if="pending" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Loading project…</div>
-    <div v-else-if="error" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Unable to load project.</div>
+         The page slides up over the persistent <HomeProjectIndex/> as a dark
+         panel, followed by a viewport-tall transparent spacer that lets the
+         panel scroll out of the top to reveal the index again. -->
+    <div data-overlay-panel class="dark relative min-h-screen bg-[#232323] pb-24 text-white">
+      <div v-if="pending" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Loading project…</div>
+      <div v-else-if="error" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Unable to load project.</div>
 
-    <div v-else-if="project" class="mx-auto max-w-3xl px-8 pt-8">
-      <p v-if="project.year" class="body-1 mb-4 text-sm text-black/55">{{ project.year }}</p>
-      <h1 class="body-1 mb-12 py-36 text-center text-2xl leading-tight">{{ project.title }}</h1>
-      <p v-if="project.description" class="body-1 text-sm leading-[1.45]">
-        {{ project.description }}
-      </p>
+      <div v-else-if="project" class="mx-auto max-w-3xl px-8 pt-8">
+        <p v-if="project.year" class="body-1 mb-4 text-sm text-white/55">{{ project.year }}</p>
+        <h1 class="body-1 mb-12 py-36 text-center text-2xl leading-tight">{{ project.title }}</h1>
+        <p v-if="project.description" class="text-lg leading-[1.25]">
+          {{ project.description }}
+        </p>
 
-      <div v-if="mediaAssets.length" class="mt-24 flex flex-col gap-16">
-        <figure
-          v-for="media in mediaAssets"
-          :key="media.id"
-          class="flex flex-col items-center gap-3"
-        >
-          <img
-            v-if="media.type === 'image'"
-            :src="media.src"
-            :alt="media.caption || project.title"
-            :width="media.width"
-            :height="media.height"
-            class="block h-auto w-full"
-            loading="lazy"
-          />
-          <video
-            v-else-if="media.type === 'video'"
-            :src="media.src"
-            :poster="media.poster"
-            class="block h-auto w-full"
-            muted
-            playsinline
-            autoplay
-            loop
-          />
-          <figcaption v-if="media.caption" class="body-1 max-w-[44ch] text-center text-sm">
-            {{ media.caption }}
-          </figcaption>
-        </figure>
+        <div v-if="mediaAssets.length" class="mt-24 flex flex-col gap-16">
+          <figure
+            v-for="media in mediaAssets"
+            :key="media.id"
+            class="flex flex-col items-center gap-3"
+          >
+            <img
+              v-if="media.type === 'image'"
+              :src="media.src"
+              :alt="media.caption || project.title"
+              :width="media.width"
+              :height="media.height"
+              class="block h-auto w-full"
+              loading="lazy"
+            />
+            <video
+              v-else-if="media.type === 'video'"
+              :src="media.src"
+              :poster="media.poster"
+              class="block h-auto w-full"
+              muted
+              playsinline
+              autoplay
+              loop
+            />
+            <figcaption v-if="media.caption" class="body-1 max-w-[44ch] text-center text-sm">
+              {{ media.caption }}
+            </figcaption>
+          </figure>
+        </div>
       </div>
     </div>
+    <div class="h-screen" aria-hidden="true" />
   </div>
 </template>
 

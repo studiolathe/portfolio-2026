@@ -25,9 +25,9 @@ export default defineNuxtConfig({
     classSuffix: '', // Ensures the module uses the simple 'dark' class (e.g., <html class="dark">)
   },
   app: {
-    // Parallel transition (no `mode: 'out-in'`) so the leaving page is pushed
-    // off-left while the entering page slides in from the right.
-    pageTransition: { name: 'slide-page' },
+    // Sequenced out-in transition; the full config (hooks, duration) is
+    // passed to <NuxtPage> in app.vue.
+    pageTransition: { name: 'fade-page', mode: 'out-in' },
   },
   nitro: {
     // Proxy Sanity Studio (running locally via `npm run studio`) so it's
