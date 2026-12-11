@@ -14,11 +14,10 @@ watch(
   }
 )
 
-// TODO(Sam): confirm the Instagram and X handles.
 const links = [
   { label: 'Email', href: 'mailto:sam@studiolathe.com' },
-  { label: 'Instagram', href: 'https://www.instagram.com/smtrnr' },
-  { label: 'X (Twitter)', href: 'https://x.com/smtrnr' },
+  { label: 'Instagram', href: 'https://www.instagram.com/studiolathe/' },
+  { label: 'X (Twitter)', href: 'https://x.com/studiolathe' },
 ]
 </script>
 
