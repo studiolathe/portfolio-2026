@@ -15,7 +15,7 @@ const query = groq`{
     },
     assets[]{
       _type,
-      asset->{url, playbackId, metadata{dimensions}}
+      asset->{url, playbackId, data{aspect_ratio}, metadata{dimensions}}
     }
   },
   "info": *[_type == "infoPage"][0]{
@@ -251,23 +251,19 @@ watch(isInView, (inView) => {
         :style="{ '--stagger-delay': `${index * 35}ms` }"
         @mouseenter="projectStore.setPreviewProject(item.project)"
       >
+        <MuxVideo
+          v-if="item.playbackId"
+          :playback-id="item.playbackId"
+          :aspect-ratio="item.asset?.asset?.data?.aspect_ratio"
+        />
         <img
-          v-if="item.url && item.isImage"
+          v-else-if="item.url && item.isImage"
           :src="item.url"
           :alt="item.project?.title || 'Project asset'"
           :width="item.asset?.asset?.metadata?.dimensions?.width"
           :height="item.asset?.asset?.metadata?.dimensions?.height"
           class="block h-auto w-full max-w-full transition-transform duration-300 group-hover:scale-105"
           loading="lazy"
-        />
-        <video
-          v-else-if="item.url && !item.isImage"
-          :src="item.url"
-          class="block h-auto w-full max-w-full"
-          muted
-          playsinline
-          autoplay
-          loop
         />
         <div v-else class="flex aspect-[4/3] items-center justify-center">
           <span class="text-[#9eadc7]">No preview</span>

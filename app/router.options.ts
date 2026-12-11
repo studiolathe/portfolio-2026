@@ -8,29 +8,27 @@ import type { RouterConfig } from '@nuxt/schema'
 // the grid when they return to '/'.
 //
 // So: for '/' <-> '/projects/:slug' we leave scroll alone. For every other
-// transition (e.g. '/' -> '/info', '/info' -> '/artifacts', initial load) we
-// keep the default top-of-page.
+// transition (e.g. '/' -> '/info') we wait for the out-in leave to finish
+// and the new page to render, then restore the saved position or go to the
+// top — after the old page has faded out and before the new one fades in, so
+// neither visibly jumps.
 export default <RouterConfig>{
   scrollBehavior(to, from, savedPosition) {
-    // Honour browser back/forward saved positions.
-    if (savedPosition) return savedPosition
-
     const isHome = (p: string) => p === '/'
     const isProject = (p: string) => p.startsWith('/projects/')
 
     const persistentSurfacePair =
       (isHome(to.path) && isProject(from.path)) ||
       (isProject(to.path) && isHome(from.path)) ||
-      // project -> project: the document scroll belongs to the home list
-      // sitting behind the stage; scrolling it to 0 here would lose the
-      // user's preserved home position. The stage's own scrollTop is reset
-      // by the page transition hook in app.vue.
       (isProject(to.path) && isProject(from.path))
 
-    if (persistentSurfacePair) {
-      return false
-    }
+    if (persistentSurfacePair) return false
 
-    return { top: 0 }
+    const position = savedPosition || { top: 0 }
+    if (!from.matched.length) return position
+
+    return new Promise((resolve) => {
+      onceAfterPageSwap(() => resolve(position))
+    })
   },
 }

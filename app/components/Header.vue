@@ -14,27 +14,6 @@ watch(
   }
 )
 
-const description = 'Brands, products, interactions and experiences'
-const TYPE_INTERVAL_MS = 42
-
-const typedDescription = ref('')
-let typeTimer = null
-
-onMounted(() => {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    typedDescription.value = description
-    return
-  }
-  let index = 0
-  typeTimer = window.setInterval(() => {
-    index += 1
-    typedDescription.value = description.slice(0, index)
-    if (index >= description.length) window.clearInterval(typeTimer)
-  }, TYPE_INTERVAL_MS)
-})
-
-onBeforeUnmount(() => window.clearInterval(typeTimer))
-
 // Project pages are a dark overlay panel, so the header switches to the dark
 // theme while the panel is behind it, and back to light once the panel has
 // scrolled up past it.
@@ -66,10 +45,13 @@ function scrollTopOf(target) {
     : target.scrollTop || 0
 }
 
-// Home scrolls the window; every other route scrolls the .page-stage, while
-// the window keeps the home's scroll offset underneath.
+// Home and flow pages (info) scroll the window; project overlays scroll
+// the .page-stage, while the window keeps the home's scroll offset underneath.
+const flowLayout = useFlowLayout()
+const scrollsWindow = () => route.path === '/' || flowLayout.value
+
 function activeScrollTop() {
-  if (route.path === '/') return window.scrollY
+  if (scrollsWindow()) return window.scrollY
   return document.querySelector('.page-stage')?.scrollTop || 0
 }
 
@@ -78,7 +60,7 @@ function updateScrolled() {
 }
 
 function scrollToTop() {
-  const target = route.path === '/' ? window : document.querySelector('.page-stage')
+  const target = scrollsWindow() ? window : document.querySelector('.page-stage')
   target?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
@@ -105,7 +87,26 @@ function onScroll(event) {
   }, SETTLE_MS)
 }
 
+// Opening and closing a project plays a quiet tick: rising into a project,
+// falling back out. Keyed off the route so every way in and out (card click,
+// Esc, back button, scrolling the panel away) sounds the same.
+const sound = useUiSound()
+const isProject = (path) => path.startsWith('/projects/')
+
+watch(
+  () => route.path,
+  (next, prev) => {
+    if (isProject(next) && !isProject(prev)) sound.open()
+    else if (!isProject(next) && isProject(prev)) sound.close()
+  }
+)
+
+// Audio may only start after a gesture; take the first one.
+const unlockSound = () => sound.unlock()
+
 onMounted(() => {
+  window.addEventListener('pointerdown', unlockSound, { once: true, capture: true })
+  window.addEventListener('keydown', unlockSound, { once: true, capture: true })
   window.addEventListener('scroll', onScroll, { capture: true, passive: true })
   updateScrolled()
   updateTheme()
@@ -113,67 +114,59 @@ onMounted(() => {
 
 // Route changes swap the active scroll container without firing a scroll
 // event, so re-read it once the new page has rendered.
-watch(
-  () => route.path,
-  () =>
-    nextTick(() => {
-      updateScrolled()
-      updateTheme()
-    })
+watch([() => route.path, flowLayout], () =>
+  nextTick(() => {
+    updateScrolled()
+    updateTheme()
+  })
 )
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll, { capture: true })
+  window.removeEventListener('pointerdown', unlockSound, { capture: true })
+  window.removeEventListener('keydown', unlockSound, { capture: true })
   clearTimeout(settleTimer)
 })
 </script>
 
 <template>
   <header
-    class="site-nav ease-portfolio fixed top-0 right-0 left-0 z-100 p-3 transition-[opacity,translate,color] duration-500 flex items-center justify-between dark:text-white"
+    class="site-nav ease-portfolio fixed top-0 right-0 left-0 z-100 flex items-center justify-between p-3 transition-[opacity,translate,color] duration-500 dark:text-white"
     ref="headerRef"
     :class="{ dark: isOverDarkPanel }"
   >
-  <NuxtLink
-    class="nav-item rounded-xs text-sm leading-none transition-opacity duration-300 hover:underline"
-    :class="{ 'opacity-0': isScrolled }"
-    to="/"
-  >smtrnr</NuxtLink>
-  <p v-if="route.path === '/'" class="relative text-sm leading-none text-center transition-opacity duration-300" :class="{ 'opacity-0': isScrolled }">
-    <span class="sr-only">{{ description }}</span>
-    <!-- The invisible full text holds the final width so the typed line
-         doesn't shift its justify-between position as it grows. -->
-    <span class="invisible" aria-hidden="true">{{ description }}</span>
-    <span class="absolute inset-0" aria-hidden="true">{{ typedDescription }}</span>
-  </p>
+    <!-- On the home its own header row carries the name, so only project
+         pages show it here. -->
+    <NuxtLink
+      v-if="route.path !== '/'"
+      class="nav-item rounded-xs text-sm leading-none transition-opacity duration-300 hover:underline"
+      :class="{ 'opacity-0': isScrolled }"
+      to="/"
+      >Projects</NuxtLink
+    >
+    <span v-else />
     <nav class="relative flex items-center text-sm leading-none">
       <div class="nav-items flex items-center gap-1" :class="{ 'is-shifted': isScrolled }">
-        <NuxtLink
-          v-if="route.path === '/'"
-          class="nav-item rounded-xs transition-colors duration-300 hover:underline"
-          :class="{ 'is-scrolled': isScrolled }"
-          to="/info"
-        >
-          Info
-        </NuxtLink>
         <!-- <p class="nav-item rounded-xs transition-colors duration-300" :class="{ 'is-scrolled': isScrolled }">
           © {{ new Date().getFullYear() }}
         </p> -->
         <!-- <NuxtLink v-if="route.path === '/'" class="transition-colors duration-300 hover:underline" to="/artifacts">
           Artifacts
         </NuxtLink> -->
+        <!-- Closes the project (the Escape key does the same). -->
         <NuxtLink
           v-if="route.path !== '/'"
-          class="nav-item rounded-xs transition-colors duration-300 hover:underline"
+          class="nav-item rounded-xs transition-colors duration-300"
           :class="{ 'is-scrolled': isScrolled }"
           to="/"
+          aria-label="Close project (Esc)"
         >
-          Back
+          <kbd class="esc-key">esc</kbd>
         </NuxtLink>
       </div>
       <button
         type="button"
-        class="nav-item rounded-xs nav-arrow is-scrolled"
+        class="nav-item nav-arrow is-scrolled rounded-xs"
         :class="{ 'is-visible': isScrolled }"
         :inert="!isScrolled"
         aria-label="Back to top"
@@ -193,11 +186,39 @@ onBeforeUnmount(() => {
 }
 
 .nav-item.is-scrolled {
-  background-color: #f0f0f0;
+  background-color: #000;
+  color: #fff;
 }
 
 .dark .nav-item.is-scrolled {
-  background-color: #000;
+  background-color: #343333;
+  color: #fff;
+}
+
+/* Keycap: a thin rounded outline around "esc"; fills in on hover. */
+.esc-key {
+  display: inline-block;
+  padding: 0.2rem 0.4rem;
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  opacity: 0.7;
+  transition:
+    opacity 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a:hover .esc-key {
+    opacity: 1;
+  }
+}
+
+a:active .esc-key {
+  scale: 0.96;
 }
 
 /* The arrow sits out of flow at the nav's right edge; the other items slide

@@ -2,6 +2,18 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Unica77 (Lineto): the site's one typeface. Regular only, so bold text
+   would be synthesised. */
+@font-face {
+  font-family: 'Unica77';
+  src:
+    url('/fonts/Unica77-Regular.woff2') format('woff2'),
+    url('/fonts/Unica77-Regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @font-face {
   font-family: 'Portfolio Phonic';
   src: url('/fonts/Phonic-Regular.woff') format('woff');
@@ -95,18 +107,16 @@
 }
 
 @theme {
-  --font-sans:
-     'Optima', 'Portfolio Sans', 'OO Arketa Trial', 'Inter', system-ui, -apple-system, 'Segoe UI',
-    sans-serif;
-  --font-body:
-     'Optima', 'Portfolio Sans', 'OO Arketa Trial', 'Inter', system-ui, -apple-system, 'Segoe UI',
-    sans-serif;
+  --font-sans: 'Unica77', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-body: 'Unica77', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --font-mono:
      'OO Arketa Trial', 'Optima', 'Portfolio Phonic', 'Inter', system-ui, -apple-system, 'Segoe UI',
     sans-serif;
 
   /* Shared page-transition ease used for project click → page slide. */
   --ease-portfolio: cubic-bezier(0.86, 0, 0.07, 1);
+  /* Entrances and hovers: fast start, long settle. */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -115,8 +125,11 @@
     font-feature-settings: 'kern' 1;
     font-kerning: normal;
     word-spacing: 0.001em;
-    /* letter-spacing: -0.025em; */
-    letter-spacing: 0.025em;
+    /* No tracking, as in the Figma. Greyscale antialiasing keeps light text
+       on white from looking heavy and jagged on macOS. */
+    letter-spacing: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   .router-link-exact-active {
     /* text-decoration: underline; */
@@ -197,8 +210,10 @@
    whole screen. It stacks above the persistent home so project pages can
    overlay it. overflow-x: clip stops wide media from showing horizontal
    scrollbars; overscroll-behavior stops overlay scrolling from chaining
-   into the home's window scroll; pointer-events pass-through on the wrapper
-   lets the home receive clicks while NuxtPage is empty on '/'. */
+   into the home's window scroll. On '/' the stage is empty and passes
+   pointer events through so the home receives clicks. The pass-through must
+   not apply while a page is showing: iOS Safari won't touch-scroll a
+   scroller with pointer-events: none, even when its children accept them. */
 .page-stage {
   position: fixed;
   inset: 0;
@@ -206,43 +221,40 @@
   overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.page-stage.is-empty {
   pointer-events: none;
 }
-.page-stage > * {
+.page-stage.is-empty > * {
   pointer-events: auto;
 }
+/* min-height holds the footer below the fold while a flow page leaves: it
+   goes absolute and the home is still collapsed, so nothing else has height. */
+.page-stage.is-flow {
+  position: relative;
+  inset: auto;
+  min-height: 100vh;
+  overflow-y: visible;
+  overscroll-behavior: auto;
+}
 
-/* fade-page (out-in): the leaving page's `[data-seq]` blocks fade out and
-   push down one row after another, then the entering page's blocks fade in
-   and rise into place in the same order. Per-element delays come from
-   assignSequence() in utils/pageSequence.js, which also holds the matching
-   JS timings. */
+/* fade-page (out-in): plain opacity fade between top-level pages. The
+   persistent home fades with the same timing via .is-hidden below.
+   PAGE_FADE_MS in utils/pageTransition.js must match --page-fade-ms. The
+   project overlay slides instead (below), so it's excluded here. */
 :root {
-  --seq-item-ms: 400ms;
-  --seq-total-ms: 750ms;
-  --seq-shift: 10px;
+  --page-fade-ms: 400ms;
+  --overlay-ms: 750ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --seq-shift: 0px;
-  }
+.fade-page-enter-active:not(.project-overlay),
+.fade-page-leave-active:not(.project-overlay) {
+  transition: opacity var(--page-fade-ms) ease;
 }
 
-.fade-page-enter-active [data-seq],
-.fade-page-leave-active [data-seq],
-.home-root [data-seq] {
-  transition:
-    opacity var(--seq-item-ms) ease,
-    transform var(--seq-item-ms) ease;
-  transition-delay: var(--seq-delay, 0ms);
-}
-
-.fade-page-enter-from [data-seq],
-.fade-page-leave-to [data-seq],
-.home-root.is-hidden [data-seq] {
+.fade-page-enter-from:not(.project-overlay),
+.fade-page-leave-to:not(.project-overlay) {
   opacity: 0;
-  transform: translateY(var(--seq-shift));
 }
 
 /* Absolute so the leaving page can be parked at its scroll offset while the
@@ -253,16 +265,48 @@
 }
 
 /* Project overlay: slides up from the bottom over the home on enter, and
-   back down on leave (Back / Escape). Leaving by scrolling it out of the top
+   up and out of the top on leave (esc / Escape / Projects). Leaving by scrolling it out of the top
    skips this entirely (see onLeave in app.vue). */
 .project-overlay.fade-page-enter-active,
 .project-overlay.fade-page-leave-active {
-  transition: transform var(--seq-total-ms) var(--ease-portfolio);
+  transition: transform var(--overlay-ms) var(--ease-portfolio);
 }
 
-.project-overlay.fade-page-enter-from,
-.project-overlay.fade-page-leave-to {
+.project-overlay.fade-page-enter-from {
   transform: translateY(100vh);
+}
+
+/* Leaving, the panel is pushed up and out of the top by however much of it
+   is still on screen (--overlay-leave, set in setOverlayExit in app.vue). */
+.project-overlay.fade-page-leave-to {
+  transform: var(--overlay-leave, translateY(-100vh));
+}
+
+/* Let the curtain dim lead the panel in by a beat. */
+.project-overlay.fade-page-enter-active {
+  transition-delay: 80ms;
+}
+
+/* Curtain: dims the home under an open project. Fades in on open, out only
+   once the panel has left (see curtainOn in app.vue). */
+.overlay-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 350ms ease;
+}
+
+.overlay-curtain.is-on {
+  opacity: 1;
+  transition-duration: 250ms;
+}
+
+.overlay-curtain-fill {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -272,15 +316,140 @@
   }
 }
 
-/* Once the home's content has sequenced out it also has to stop taking
-   clicks. visibility flips after the sequence finishes and immediately when
-   the home comes back. */
+/* The home fades out for flow pages, then stops taking clicks: visibility
+   flips once the fade finishes, and immediately when the home comes back. */
 .home-root {
-  transition: visibility 0s linear 0s;
+  transition:
+    opacity var(--page-fade-ms) ease,
+    visibility 0s linear 0s;
 }
 
 .home-root.is-hidden {
+  opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: visibility 0s linear var(--seq-total-ms);
+  transition:
+    opacity var(--page-fade-ms) ease,
+    visibility 0s linear var(--page-fade-ms);
+}
+
+/* Under a flow page the home takes no height, so the document is only as
+   tall as that page. Not display: none, which would restart the grid's
+   stagger-in animation (and skip the fade) when the home comes back. */
+.home-root.is-collapsed {
+  height: 0;
+  overflow: hidden;
+}
+
+/* Reveal (v-reveal, plugins/reveal.js): an element's children rise 12px
+   into place once it scrolls into view, 60ms apart (label, date, content;
+   or one card after another). --d delays the whole group. */
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+[data-reveal] > * {
+  animation: reveal-rise 700ms var(--ease-out-quint) both;
+  animation-delay: var(--d, 0ms);
+  animation-play-state: paused;
+}
+
+[data-reveal] > :nth-child(2) {
+  animation-delay: calc(var(--d, 0ms) + 60ms);
+}
+
+[data-reveal] > :nth-child(3) {
+  animation-delay: calc(var(--d, 0ms) + 120ms);
+}
+
+[data-reveal] > :nth-child(4) {
+  animation-delay: calc(var(--d, 0ms) + 180ms);
+}
+
+[data-reveal][data-in] > * {
+  animation-play-state: running;
+}
+
+/* link-draw: an underline draws in from the left on hover. */
+.link-draw {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  transition:
+    background-size 300ms var(--ease-out-quint),
+    color 200ms ease;
+}
+
+/* link-arrow: hangs in the gutter left of the link's text (absolutely
+   placed, so the text never moves) and slides in toward it on hover.
+   Markup: <span class="link-arrow" aria-hidden="true">→</span> first inside
+   a .link-draw link. */
+.link-draw:has(.link-arrow) {
+  position: relative;
+}
+
+.link-arrow {
+  position: absolute;
+  right: 100%;
+  padding-right: 0.4em;
+  opacity: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    transform 280ms var(--ease-out-quint);
+}
+
+/* Home Experience: reading one role fades the others' dates and copy. */
+.experience-role > :not(:first-child),
+.experience-role > :not(:first-child) * {
+  transition: color 250ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* Arrow links (Experience roles) get the arrow, not the underline. */
+  .link-draw:hover:not(:has(.link-arrow)) {
+    background-size: 100% 1px;
+  }
+
+  .link-draw:hover .link-arrow {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 160ms ease,
+      transform 280ms var(--ease-out-quint);
+  }
+
+  .experience:has(.experience-role:hover) .experience-role:not(:hover) > :not(:first-child),
+  .experience:has(.experience-role:hover) .experience-role:not(:hover) > :not(:first-child) * {
+    color: rgb(0 0 0 / 0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] > * {
+    animation-name: none;
+  }
+
+  .link-arrow {
+    transform: none;
+    transition: opacity 160ms ease;
+  }
+}
+
+/* Project pages: title/subtitle and the copy between media share large
+   sizes, as in the reference layout. */
+.project-display {
+  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+  line-height: 1.15;
+}
+
+.project-prose {
+  font-size: clamp(1.25rem, 1.8vw, 1.625rem);
+  line-height: 1.2;
 }

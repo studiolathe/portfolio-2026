@@ -12,6 +12,8 @@
     "dev:all": "run-p dev studio"
   },
   "dependencies": {
+    "@blossom-carousel/vue": "^1.6.1",
+    "@mux/mux-video": "^0.31.4",
     "@nuxt/image": "^2.0.0",
     "@nuxtjs/sanity": "^2.0.0",
     "@pinia/nuxt": "^0.11.3",
@@ -21,6 +23,7 @@
     "nuxt": "^4.2.2",
     "pinia": "^3.0.4",
     "sanity": "^5.4.0",
+    "sanity-plugin-mux-input": "^5.0.12",
     "vue": "^3.5.25",
     "vue-router": "^4.6.3"
   },

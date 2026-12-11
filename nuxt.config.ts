@@ -4,6 +4,12 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: ['@nuxtjs/sanity', '@nuxt/image', '@pinia/nuxt', 'motion-v/nuxt', '@nuxtjs/color-mode'],
   css: ['~/assets/css/tailwind.css'],
+  vue: {
+    compilerOptions: {
+      // <mux-video> is a web component, registered in plugins/mux-video.client.js.
+      isCustomElement: (tag) => tag.startsWith('mux-'),
+    },
+  },
   postcss: {
     plugins: {
       '@tailwindcss/postcss': {},
@@ -25,8 +31,8 @@ export default defineNuxtConfig({
     classSuffix: '', // Ensures the module uses the simple 'dark' class (e.g., <html class="dark">)
   },
   app: {
-    // Sequenced out-in transition; the full config (hooks, duration) is
-    // passed to <NuxtPage> in app.vue.
+    // Sequenced out-in transition between top-level pages; the full config
+    // (hooks, durations) is passed to <NuxtPage> in app.vue.
     pageTransition: { name: 'fade-page', mode: 'out-in' },
   },
   nitro: {

@@ -13,19 +13,29 @@ const projectStore = useProjectStore()
 // JSON-stringifies the params for its cache key and can't accept a Ref).
 const slug = route.params.slug
 
+const MEDIA_ASSET = 'url, playbackId, data{aspect_ratio}, metadata{dimensions}'
+
 const query = groq`{
   "project": *[_type == "project" && slug.current == $slug][0]{
     _id,
     title,
+    subtitle,
     slug,
     year,
     client,
     description,
+    tags,
+    heroImage{asset->{${MEDIA_ASSET}}},
+    heroVideo{asset->{${MEDIA_ASSET}}},
     assets[]{
       _key,
       _type,
       caption,
-      asset->{url, playbackId, data{playback_ids}, metadata{dimensions}}
+      width,
+      asset->{${MEDIA_ASSET}},
+      _type == "videoBlock" => {"asset": video.asset->{${MEDIA_ASSET}}},
+      _type == "mediaRow" => {items[]{_key, _type, caption, asset->{${MEDIA_ASSET}}}},
+      _type == "textBlock" => {text}
     }
   }
 }`
@@ -34,50 +44,24 @@ const { data, pending, error } = await useSanityQuery(query, { slug }, { perspec
 
 const project = computed(() => data.value?.project)
 
-function getPlaybackId(asset) {
-  return asset?.asset?.playbackId || asset?.asset?.data?.playback_ids?.[0]?.id || ''
-}
+// Hero video first, then hero image (no fallback to the first asset, which
+// would show twice).
+const hero = computed(() =>
+  [project.value?.heroVideo, project.value?.heroImage]
+    .map(toMedia)
+    .find((media) => media.url || media.playbackId)
+)
 
-function getMuxVideoSrc(playbackId) {
-  return `https://stream.mux.com/${playbackId}.m3u8`
-}
-
-function getMuxPosterSrc(playbackId) {
-  return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=0`
-}
-
-const mediaAssets = computed(() => {
-  return (project.value?.assets || [])
-    .map((asset, index) => {
-      const playbackId = getPlaybackId(asset)
-      const imageUrl = asset?.asset?.url
-      const isVideo = asset?._type === 'video' || Boolean(playbackId)
-      const dimensions = asset?.asset?.metadata?.dimensions
-
-      if (isVideo && playbackId) {
-        return {
-          id: asset._key || `video-${index}`,
-          type: 'video',
-          src: getMuxVideoSrc(playbackId),
-          poster: getMuxPosterSrc(playbackId),
-          caption: asset.caption || '',
-        }
-      }
-
-      if (imageUrl) {
-        return {
-          id: asset._key || `image-${index}`,
-          type: 'image',
-          src: imageUrl,
-          caption: asset.caption || '',
-          width: dimensions?.width,
-          height: dimensions?.height,
-        }
-      }
-
-      return null
-    })
-    .filter(Boolean)
+// The gallery, without a first item that repeats the hero (often the hero is
+// also the first asset).
+const galleryBlocks = computed(() => {
+  const blocks = project.value?.assets || []
+  const first = blocks[0] && toMedia(blocks[0])
+  const repeatsHero =
+    first && hero.value &&
+    ((first.url && first.url === hero.value.url) ||
+      (first.playbackId && first.playbackId === hero.value.playbackId))
+  return repeatsHero ? blocks.slice(1) : blocks
 })
 
 watch(
@@ -136,44 +120,30 @@ onBeforeUnmount(() => {
       <div v-if="pending" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Loading project…</div>
       <div v-else-if="error" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Unable to load project.</div>
 
-      <div v-else-if="project" class="mx-auto max-w-3xl px-8 pt-8">
-        <p v-if="project.year" class="body-1 mb-4 text-sm text-white/55">{{ project.year }}</p>
-        <h1 class="body-1 mb-12 py-36 text-center text-2xl leading-tight">{{ project.title }}</h1>
-        <p v-if="project.description" class="text-lg leading-[1.25]">
+      <article v-else-if="project" class="mx-auto max-w-[65.5rem] px-5 pt-40">
+        <header class="mx-auto max-w-[43rem] text-center">
+          <h1 class="project-display">{{ project.title }}</h1>
+          <p v-if="project.subtitle || project.year" class="project-display text-white/45">
+            {{ project.subtitle || project.year }}
+          </p>
+        </header>
+
+        <ul v-if="project.tags?.length" class="mt-24 flex flex-wrap justify-center gap-2">
+          <li v-for="tag in project.tags" :key="tag" class="rounded-full bg-white/10 px-4 py-2 text-sm leading-none">
+            {{ tag }}
+          </li>
+        </ul>
+
+        <figure v-if="hero" class="mt-8">
+          <ProjectMedia :media="hero" :alt="project.title" />
+        </figure>
+
+        <p v-if="project.description" class="project-prose mx-auto max-w-[43rem] py-16">
           {{ project.description }}
         </p>
 
-        <div v-if="mediaAssets.length" class="mt-24 flex flex-col gap-16">
-          <figure
-            v-for="media in mediaAssets"
-            :key="media.id"
-            class="flex flex-col items-center gap-3"
-          >
-            <img
-              v-if="media.type === 'image'"
-              :src="media.src"
-              :alt="media.caption || project.title"
-              :width="media.width"
-              :height="media.height"
-              class="block h-auto w-full"
-              loading="lazy"
-            />
-            <video
-              v-else-if="media.type === 'video'"
-              :src="media.src"
-              :poster="media.poster"
-              class="block h-auto w-full"
-              muted
-              playsinline
-              autoplay
-              loop
-            />
-            <figcaption v-if="media.caption" class="body-1 max-w-[44ch] text-center text-sm">
-              {{ media.caption }}
-            </figcaption>
-          </figure>
-        </div>
-      </div>
+        <ProjectGallery :blocks="galleryBlocks" :title="project.title" :class="{ 'mt-8': !project.description }" />
+      </article>
     </div>
     <div class="h-screen" aria-hidden="true" />
   </div>

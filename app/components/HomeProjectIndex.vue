@@ -7,6 +7,22 @@ const query = groq`{
   "info": *[_type == "infoPage"][0]{
     intro
   },
+  "home": *[_type == "homePage"][0]{
+    layout,
+    masonryGrid,
+    randomise,
+    content[]{
+      ...,
+      _type == "timeline" => {
+        items[]{
+          _key,
+          date,
+          description,
+          media[]{_key, _type, asset->{url, playbackId, data{aspect_ratio}, metadata{dimensions}}}
+        }
+      }
+    }
+  },
   "projects": *[_type == "project"] | order(year desc){
     _id,
     title,
@@ -17,9 +33,12 @@ const query = groq`{
     heroImage{
       asset->{url, metadata{dimensions}}
     },
+    heroVideo{
+      asset->{playbackId, data{aspect_ratio}}
+    },
     assets[]{
       _type,
-      asset->{url, playbackId, metadata{dimensions}}
+      asset->{url, playbackId, data{aspect_ratio}, metadata{dimensions}}
     }
   }
 }`
@@ -31,126 +50,93 @@ const fallbackIntro =
 
 const route = useRoute()
 
-// The home stays mounted on every route, so it runs the page sequence itself
+// The home stays mounted on every route, so it runs the page fade itself
 // rather than through <NuxtPage>'s transition. It stays visible under the
-// project overlay and only sequences out for other pages (info, artifacts);
-// coming back it waits for the leaving page's sequence (out-in).
-const homeRootRef = ref(null)
+// project overlay and only fades out for other pages (info, artifacts);
+// coming back it waits for the leaving page's fade (out-in).
 const isHomeVisibleOn = (path) => path === '/' || path.startsWith('/projects/')
-const isHomeHidden = computed(() => !isHomeVisibleOn(route.path))
+const flowLayout = useFlowLayout()
+// Stay hidden while a flow page is still leaving, so the grid doesn't pop
+// in under info. Un-hide only once the stage is no longer in flow.
+const isHomeHidden = computed(() => !isHomeVisibleOn(route.path) || flowLayout.value)
 
-watch(
-  () => route.path,
-  (to, from) => {
-    const wasVisible = isHomeVisibleOn(from)
-    const isVisible = isHomeVisibleOn(to)
-    if (isVisible && !wasVisible) assignSequence(homeRootRef.value, SEQ_TOTAL_MS)
-    else if (!isVisible && wasVisible) assignSequence(homeRootRef.value)
-  }
-)
+// Layout (Home page singleton in Sanity): "grid" (the default) is the info
+// section above the artifacts grid below. "centered" stacks the info section
+// in the centre column and lists projects vertically, each as a carousel
+// (HomeProjectList).
+const isCentered = computed(() => data.value?.home?.layout === 'centered')
 
-// --- Artifacts grid (right column) ---------------------------------------
+// --- Artifacts grid --------------------------------------------------------
 
-const sliderBreakpoints = [
-  { gridColumns: 2 },
-  { gridColumns: 3 },
-  { gridColumns: 4 },
-  { gridColumns: 5 },
-  { gridColumns: 6 },
-  { gridColumns: 7 },
-  { gridColumns: 8 },
-]
-const gridDensity = ref(4)
-const isScrubbing = ref(false)
-const densityTrackRef = ref(null)
-const densitySteps = sliderBreakpoints.length
+// Every tile gets a random width (of 12 columns on desktop, 2 on mobile).
+// Spans are even so no 1-column slivers are left that nothing can fill.
+//
+// Grid settings come from the Home page singleton in Sanity; unset fields
+// fall back to masonry on, randomise off.
+//
+// Masonry: each tile's row span is measured from its rendered height
+// against a fine row track, and dense auto-placement drops it into the
+// highest spot it fits. Must match `grid-auto-rows` / `column-gap` in the
+// CSS. Off: plain rows, tiles top-aligned.
+const isMasonry = computed(() => data.value?.home?.masonryGrid !== false)
+// Randomise: shuffle the tiles on every visit. Off: projects in query order
+// (newest first), each project's media in order.
+const isRandomised = computed(() => data.value?.home?.randomise === true)
+const ROW_UNIT_PX = 2
+const TILE_GAP_PX = 8
 
-const activeBreakpoint = computed(() => sliderBreakpoints[gridDensity.value - 1])
-const gridColumnCount = computed(() => activeBreakpoint.value?.gridColumns ?? 4)
+const DESKTOP_SPANS = [2, 2, 2, 2, 4, 4]
 
-function clampDensity(step) {
-  return Math.max(1, Math.min(densitySteps, step))
-}
+const pick = (list) => list[Math.floor(Math.random() * list.length)]
 
-function setDensityFromClientX(clientX) {
-  const trackEl = densityTrackRef.value
-  if (!trackEl) return
-
-  const { left, width } = trackEl.getBoundingClientRect()
-  if (!width) return
-
-  const ratio = Math.max(0, Math.min(1, (clientX - left) / width))
-  const step = Math.round(ratio * (densitySteps - 1)) + 1
-  gridDensity.value = clampDensity(step)
-}
-
-function onDensityPointerDown(event) {
-  isScrubbing.value = true
-  setDensityFromClientX(event.clientX)
-}
-
-function onDensityPointerMove(event) {
-  if (!isScrubbing.value) return
-  setDensityFromClientX(event.clientX)
-}
-
-function onDensityPointerUp() {
-  isScrubbing.value = false
-}
-
-function onDensityKeydown(event) {
-  if (event.key === 'ArrowLeft') {
-    gridDensity.value = clampDensity(gridDensity.value - 1)
-  } else if (event.key === 'ArrowRight') {
-    gridDensity.value = clampDensity(gridDensity.value + 1)
+function randomTileStyle() {
+  return {
+    '--span': pick(DESKTOP_SPANS),
+    '--span-sm': Math.random() < 0.15 ? 2 : 1,
   }
 }
 
-function shuffleInPlace(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+const gridRef = ref(null)
+let tileObserver = null
+
+function fitTileRows(entries) {
+  for (const { target } of entries) {
+    // Skip tiles that haven't laid out yet rather than collapsing them.
+    if (!target.offsetHeight) continue
+    const rows = Math.ceil((target.offsetHeight + TILE_GAP_PX) / ROW_UNIT_PX)
+    target.parentElement.style.gridRowEnd = `span ${rows}`
   }
-  return arr
+}
+
+function observeTiles() {
+  if (!tileObserver || !gridRef.value) return
+  tileObserver.disconnect()
+  for (const tile of gridRef.value.children) {
+    if (!isMasonry.value) tile.style.gridRowEnd = ''
+    else if (tile.firstElementChild) tileObserver.observe(tile.firstElementChild)
+  }
 }
 
 const gridItems = ref([])
 const isStaggerActive = ref(false)
 
+// One tile per media, in project order (see utils/projectMedia.js).
 function buildGridItems(projects) {
-  return (projects || []).flatMap((project) => {
-    const fromAssets = (project?.assets || [])
-      .map((a, idx) => ({
-        key: `${project._id}:${a?.asset?.url || a?.asset?.playbackId || idx}`,
-        project,
-        asset: a,
-        url: a?.asset?.url,
-        playbackId: a?.asset?.playbackId,
-        isImage: a?._type === 'image' || Boolean(a?.asset?.metadata?.dimensions),
-      }))
-      .filter((x) => x.url || x.playbackId)
-
-    if (fromAssets.length) return fromAssets
-
-    const heroUrl = project?.heroImage?.asset?.url
-    if (!heroUrl) return []
-
-    return [
-      {
-        key: `${project._id}:hero`,
-        project,
-        asset: null,
-        url: heroUrl,
-        playbackId: null,
-        isImage: true,
-      },
-    ]
-  })
+  return (projects || []).flatMap((project) =>
+    projectMedia(project).map((media) => ({ ...media, project }))
+  )
 }
 
-function setGridItems(projects, shuffle = false) {
+// The random widths (and the shuffle, when randomised) are only applied on
+// the client, so the server-rendered markup and hydration agree.
+function setGridItems(projects, randomLayout = false) {
   const items = buildGridItems(projects)
-  gridItems.value = shuffle ? shuffleInPlace([...items]) : items
+  if (!randomLayout) {
+    gridItems.value = items
+    return
+  }
+  if (isRandomised.value) shuffleInPlace(items)
+  gridItems.value = items.map((item) => ({ ...item, tileStyle: randomTileStyle() }))
 }
 
 watch(
@@ -159,65 +145,37 @@ watch(
   { immediate: true }
 )
 
+watch([gridItems, isMasonry], () => nextTick(observeTiles), { flush: 'post' })
+
 onMounted(() => {
+  tileObserver = new ResizeObserver(fitTileRows)
   setGridItems(data.value?.projects, true)
   nextTick(() => {
+    observeTiles()
     requestAnimationFrame(() => {
       isStaggerActive.value = true
     })
   })
 })
+
+onBeforeUnmount(() => tileObserver?.disconnect())
 </script>
 
 <template>
-  <div ref="homeRootRef" class="home-root relative z-10" :class="{ 'is-hidden': isHomeHidden }">
-    <!-- Density slider (fixed top-right). -->
-    <!-- <div class="pointer-events-auto fixed bottom-2 right-2 z-9999">
-      <div
-        ref="densityTrackRef"
-        class="density-slider-wrap"
-        :class="{ 'is-scrubbing': isScrubbing }"
-        role="slider"
-        tabindex="0"
-        aria-label="Grid density"
-        :aria-valuemin="1"
-        :aria-valuemax="densitySteps"
-        :aria-valuenow="gridDensity"
-        @keydown.prevent="onDensityKeydown"
-        @pointerdown.prevent="onDensityPointerDown"
-        @pointermove.prevent="onDensityPointerMove"
-        @pointerup.prevent="onDensityPointerUp"
-        @pointerleave="onDensityPointerUp"
-        @lostpointercapture="onDensityPointerUp"
-      >
-        <input
-          v-model.number="gridDensity"
-          type="range"
-          min="1"
-          :max="densitySteps"
-          step="1"
-          class="density-range"
-          aria-label="Grid density"
-        />
-        <div class="density-ticks" aria-hidden="true">
-          <button
-            v-for="step in densitySteps"
-            :key="step"
-            type="button"
-            class="density-tick"
-            :class="{
-              'is-active': step <= gridDensity,
-              'is-compressed': isScrubbing && step > gridDensity,
-            }"
-            @click="gridDensity = step"
+  <div
+    class="home-root relative z-10"
+    :class="{ 'is-hidden': isHomeHidden, 'is-collapsed': flowLayout }"
+  >
+    <div class="flex min-h-screen flex-col px-3 pt-6">
+      <!-- <div class="grid grid-cols-12 gap-6">
+        <PageHeader class="col-span-full md:col-span-6 md:col-start-4">
+          <TypedText
+            class="text-center text-sm"
+            text="Brands, products, interactions and experiences"
           />
-        </div>
-      </div>
-    </div> -->
+        </PageHeader>
+      </div> -->
 
-    <div class="flex min-h-screen flex-col px-3 pt-6 ">
-      <!-- TOP: intro paragraph, sits above the grid. -->
-      
       <!-- <page-header data-seq class="col-span-full md:col-span-6 md:col-start-4">
       <h1 data-seq class="text-center text-sm">
         <p class="body-1 max-w-[36ch] text-sm">
@@ -225,108 +183,101 @@ onMounted(() => {
         </p>
       </h1>
     </page-header> -->
+      <!-- TOP: the info content, shared with /info. -->
+      <InfoSection :stacked="isCentered" />
+
+      <!-- Page-builder blocks from the Home page (e.g. the timeline). -->
+      <PageBlocks :blocks="data?.home?.content" />
 
       <!-- BELOW: full-width artifacts-style asset grid. -->
       <div
-        v-if="gridItems.length"
-        class="artifacts-grid grid w-full items-start gap-3 py-[20vh]"
-        :class="{ 'is-stagger-active': isStaggerActive }"
-        :style="{ gridTemplateColumns: `repeat(${gridColumnCount}, minmax(0, 1fr))` }"
+        v-if="!isCentered && gridItems.length"
+        ref="gridRef"
+        class="artifacts-grid grid w-full items-start pb-[20vh]"
+        :class="{ 'is-masonry': isMasonry, 'is-stagger-active': isStaggerActive }"
         @mouseleave="projectStore.clearPreviewProject()"
       >
         <NuxtLink
           v-for="(item, index) in gridItems"
           :key="item.key"
           :to="`/projects/${item.project?.slug?.current}`"
-          class="artifact-item group block w-full"
-          :style="{ '--stagger-delay': `${index * 35}ms` }"
-          @mouseenter="projectStore.setPreviewProject(item.project)"        >
-          <!-- data-seq sits on this inner wrapper because the link itself
-               holds the mount stagger animation, whose fill would override
-               the sequence transition. -->
-          <div data-seq>
+          class="artifact-item block w-full"
+          :style="{ ...item.tileStyle, '--stagger-delay': `${index * 35}ms` }"
+          @mouseenter="projectStore.setPreviewProject(item.project)"
+        >
+          <!-- Measured by fitTileRows to size the link's row span (masonry). -->
+          <div>
             <div class="overflow-hidden bg-black/5">
+              <MuxVideo
+                v-if="item.playbackId"
+                :playback-id="item.playbackId"
+                :aspect-ratio="item.aspectRatio"
+              />
               <img
-                v-if="item.url && item.isImage"
+                v-else-if="item.url"
                 :src="item.url"
                 :alt="item.project?.title || 'Project asset'"
-                :width="item.asset?.asset?.metadata?.dimensions?.width"
-                :height="item.asset?.asset?.metadata?.dimensions?.height"
-                class="block h-auto w-full max-w-full transition-transform duration-300 group-hover:scale-105"
-                loading="lazy"
-              />
-              <video
-                v-else-if="item.url && !item.isImage"
-                :src="item.url"
+                :width="item.width"
+                :height="item.height"
                 class="block h-auto w-full max-w-full"
-                muted
-                playsinline
-                autoplay
-                loop
+                loading="lazy"
               />
               <div v-else class="flex aspect-[4/3] items-center justify-center">
                 <span class="text-[#9eadc7]">No preview</span>
               </div>
             </div>
-            <div class="body-1 mt-2 text-sm leading-tight">
-              <!-- <p>{{ item.project?.title }}</p> -->
+            <!-- <div class="body-1 mt-2 text-sm leading-tight">
+              <p>{{ item.project?.title }}</p>
               <p v-if="item.project?.client || item.project?.year" class="text-black/55">
                 {{ [item.project?.client, item.project?.year].filter(Boolean).join(', ') }}
               </p>
-            </div>
+            </div> -->
           </div>
         </NuxtLink>
       </div>
+
+      <!-- Centered layout: a vertical list of fixed-width carousels. -->
+      <HomeProjectList
+        v-else-if="isCentered"
+        :projects="data?.projects"
+        :randomise="isRandomised"
+      />
     </div>
   </div>
 </template>
 
 <style scoped>
-/* Density slider */
-.density-slider-wrap {
-  position: relative;
-  cursor: grab;
-  user-select: none;
-  touch-action: none;
+/* Plain rows by default, tiles top-aligned (items-start). Masonry swaps in
+   a fine 2px row track with no row gap: each tile spans as many rows as its
+   measured height plus the 8px gap (see fitTileRows). Dense flow slots later
+   tiles into holes left by earlier ones. */
+.artifacts-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 0.5rem;
 }
 
-.density-slider-wrap.is-scrubbing {
-  cursor: grabbing;
+.artifacts-grid.is-masonry {
+  grid-auto-rows: 2px;
+  row-gap: 0;
 }
 
-.density-range {
-  position: absolute;
-  pointer-events: none;
-  opacity: 0;
+.artifact-item {
+  grid-column: span var(--span-sm, 1);
 }
 
-.density-ticks {
-  display: flex;
-  gap: 0.75rem;
-  mix-blend-mode: difference;
-}
+@media (min-width: 768px) {
+  .artifacts-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
 
-.density-tick {
-  width: 2px;
-  height: 10px;
-  background: #c6c6c6;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  transform-origin: center;
-  transition: transform 0.2s ease;
-}
-
-.density-tick.is-compressed {
-  transform: scaleY(0.55);
-}
-
-.density-tick.is-active {
-  background: #000;
+  .artifact-item {
+    grid-column: span var(--span, 2);
+  }
 }
 
 /* Stagger-in for the artifacts grid. Items start hidden; the parent flips
-   `.is-stagger-active` on mount (after the shuffle), which runs the keyframe
+   `.is-stagger-active` on mount (after the random layout), which runs the keyframe
    with a per-item delay set via the `--stagger-delay` custom property. */
 .artifact-item {
   opacity: 0;
