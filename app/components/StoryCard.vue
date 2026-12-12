@@ -1,5 +1,5 @@
 <script setup lang="js">
-import { Maximize2 } from 'lucide-vue-next'
+import { ArrowUpRight, Maximize2 } from 'lucide-vue-next'
 import { useProjectStore } from '~/stores/project'
 
 // A project as a story card: its hero, with the title and subtitle below.
@@ -8,7 +8,7 @@ import { useProjectStore } from '~/stores/project'
 //
 // Hover scrub: the card splits into equal left-to-right zones, one per hover
 // asset (the project's "Card hover media", else its first 6 gallery assets).
-// The pointer's zone picks the asset; bars along the top show which. The
+// The pointer's zone picks the asset; bars along the bottom show which. The
 // swap is instant, because scrubbing changes it constantly. Leaving the card
 // returns to the hero.
 //
@@ -16,6 +16,10 @@ import { useProjectStore } from '~/stores/project'
 // across the media (moved by transform, outside Vue's render loop).
 //
 // Title and subtitle sit below the media, outside it.
+//
+// Touch screens (no hover): tap the right of the image for the next one, the
+// left third to go back, starting from the hero. Bars always show. The image
+// no longer opens the project; the title row below does, with an arrow.
 const props = defineProps({
   project: { type: Object, required: true },
 })
@@ -45,10 +49,79 @@ const primed = ref(false)
 const cursorShown = ref(false)
 const cursorEl = ref(null)
 
+// Set after mount, so the server render (and first paint) is the mouse card.
+const touch = ref(false)
+const frame = ref(0)
+const pressed = ref(false)
+
+const mediaKey = (m) => m?.playbackId || m?.url
+const touchFrames = computed(() => {
+  const seen = new Set()
+  return [hero.value, ...segments.value].filter((m) => {
+    const key = mediaKey(m)
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+})
+
+const bars = computed(() => (touch.value ? touchFrames.value : segments.value))
+const activeBar = computed(() => (touch.value ? frame.value : active.value))
+
+function onTap(event) {
+  if (!touch.value) return
+  const n = touchFrames.value.length
+  if (n < 2) return
+  const rect = event.currentTarget.getBoundingClientRect()
+  const back = event.clientX - rect.left < rect.width / 3
+  frame.value = back ? Math.max(frame.value - 1, 0) : (frame.value + 1) % n
+  primed.value = true
+  const media = touchFrames.value[frame.value]
+  active.value = media === hero.value ? -1 : segments.value.indexOf(media)
+}
+
 // The pill follows the pointer but stays fully inside the card: near an edge
 // it slides along it rather than being cut off. (Letting it cross the edge
 // puts white-on-white text in the gaps between cards.)
+//
+// Smoothing: pointer events only set a target; a frame loop eases the pill
+// toward it (frame-rate independent), so it glides at the display's refresh
+// rate instead of jumping at the mouse's event rate. It snaps on first show
+// and with reduced motion.
 const CURSOR_INSET = 8
+const CURSOR_FOLLOW = 22 // higher = tighter follow; ~22 settles in ~150ms
+
+const cursorTarget = { x: 0, y: 0 }
+const cursorPos = { x: 0, y: 0 }
+let cursorFrame = 0
+let lastFrameTime = 0
+let reducedMotion = false
+
+onMounted(() => {
+  reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  touch.value = window.matchMedia('(hover: none)').matches
+})
+onBeforeUnmount(() => cancelAnimationFrame(cursorFrame))
+
+function writeCursor() {
+  if (cursorEl.value) cursorEl.value.style.translate = `${cursorPos.x}px ${cursorPos.y}px`
+}
+
+function stepCursor(now) {
+  const dt = Math.min((now - lastFrameTime) / 1000, 0.05)
+  lastFrameTime = now
+  const k = 1 - Math.exp(-CURSOR_FOLLOW * dt)
+  cursorPos.x += (cursorTarget.x - cursorPos.x) * k
+  cursorPos.y += (cursorTarget.y - cursorPos.y) * k
+  const settled =
+    Math.abs(cursorTarget.x - cursorPos.x) < 0.1 && Math.abs(cursorTarget.y - cursorPos.y) < 0.1
+  if (settled) {
+    cursorPos.x = cursorTarget.x
+    cursorPos.y = cursorTarget.y
+  }
+  writeCursor()
+  cursorFrame = settled ? 0 : requestAnimationFrame(stepCursor)
+}
 
 function placeCursor(event, rect) {
   const pill = cursorEl.value?.firstElementChild
@@ -56,9 +129,22 @@ function placeCursor(event, rect) {
   const halfW = pill.offsetWidth / 2 + CURSOR_INSET
   const halfH = pill.offsetHeight / 2 + CURSOR_INSET
   const clamp = (v, min, max) => Math.min(Math.max(v, min), max)
-  const x = clamp(event.clientX - rect.left, halfW, rect.width - halfW)
-  const y = clamp(event.clientY - rect.top, halfH, rect.height - halfH)
-  cursorEl.value.style.translate = `${x}px ${y}px`
+  cursorTarget.x = clamp(event.clientX - rect.left, halfW, rect.width - halfW)
+  cursorTarget.y = clamp(event.clientY - rect.top, halfH, rect.height - halfH)
+
+  // Hidden (first move in) or reduced motion: jump straight there.
+  if (!cursorShown.value || reducedMotion) {
+    cancelAnimationFrame(cursorFrame)
+    cursorFrame = 0
+    cursorPos.x = cursorTarget.x
+    cursorPos.y = cursorTarget.y
+    writeCursor()
+    return
+  }
+  if (!cursorFrame) {
+    lastFrameTime = performance.now()
+    cursorFrame = requestAnimationFrame(stepCursor)
+  }
 }
 
 function onPointerMove(event) {
@@ -66,12 +152,13 @@ function onPointerMove(event) {
   const rect = event.currentTarget.getBoundingClientRect()
   if (linked.value) {
     placeCursor(event, rect)
-    cursorShown.value = true
+    if (!cursorShown.value) cursorShown.value = true
   }
   if (segments.value.length < 2) return
-  primed.value = true
+  if (!primed.value) primed.value = true
   const x = Math.min(Math.max(event.clientX - rect.left, 0), rect.width - 1)
-  active.value = Math.floor((x / rect.width) * segments.value.length)
+  const zone = Math.floor((x / rect.width) * segments.value.length)
+  if (zone !== active.value) active.value = zone
 }
 
 function onEnter(event) {
@@ -83,12 +170,13 @@ function onEnter(event) {
 // Pointer moved from the media down to the caption: drop the pill and scrub,
 // but stay "hovering" the project.
 function onMediaLeave() {
+  if (touch.value) return
   active.value = -1
   cursorShown.value = false
 }
 
 function onLeave() {
-  active.value = -1
+  if (!touch.value) active.value = -1
   cursorShown.value = false
   projectStore.clearPreviewProject()
 }
@@ -96,8 +184,8 @@ function onLeave() {
 
 <template>
   <component
-    :is="linked ? NuxtLink : 'div'"
-    :to="linked ? `/projects/${project.slug?.current}` : undefined"
+    :is="linked && !touch ? NuxtLink : 'div'"
+    :to="linked && !touch ? `/projects/${project.slug?.current}` : undefined"
     class="story-card block"
     @pointerenter="onEnter"
     @pointerleave="onLeave"
@@ -106,9 +194,17 @@ function onLeave() {
          zones and the pill's bounds are measured against it alone. -->
     <div
       class="story-card-media relative aspect-square"
-      :class="{ 'is-linked': linked }"
+      :class="{
+        'is-linked': linked,
+        'is-touch': touch,
+        'is-pressed': pressed && touchFrames.length > 1,
+      }"
       @pointermove="onPointerMove"
       @pointerleave="onMediaLeave"
+      @click="onTap"
+      @pointerdown="pressed = touch"
+      @pointerup="pressed = false"
+      @pointercancel="pressed = false"
     >
       <!-- Everything visual is clipped to the card's rounded rect here. -->
       <div class="absolute inset-0 overflow-hidden rounded-[6px] bg-black/5">
@@ -153,16 +249,16 @@ function onLeave() {
         <div class="story-card-tint absolute inset-0 bg-black/5" aria-hidden="true" />
 
         <div
-          v-if="segments.length > 1"
-          class="story-card-bars absolute inset-x-3 bottom-3 flex gap-1"
-          :class="{ 'is-visible': active >= 0 }"
+          v-if="bars.length > 1"
+          class="story-card-bars absolute inset-x-[18px] bottom-[18px] flex gap-1"
+          :class="{ 'is-visible': touch || active >= 0 }"
           aria-hidden="true"
         >
           <span
-            v-for="(media, index) in segments"
+            v-for="(media, index) in bars"
             :key="index"
-            class="story-card-bar h-px flex-1"
-            :class="{ 'is-active': index === active }"
+            class="story-card-bar h-[3px] flex-1 rounded-full"
+            :class="{ 'is-active': index === activeBar }"
           />
         </div>
       </div>
@@ -174,18 +270,28 @@ function onLeave() {
         :class="{ 'is-visible': cursorShown }"
         aria-hidden="true"
       >
-        <span
-          class="flex size-9 items-center justify-center rounded-full bg-green-500 backdrop-blur-md"
-        >
+        <span class="flex size-9 items-center justify-center rounded-full bg-green-500">
           <AppIcon :icon="Maximize2" />
         </span>
       </div>
     </div>
 
-    <div class="mt-2">
-      <p>{{ project.title }}</p>
-      <p v-if="subtitle" class="text-black/50 md:pr-20 md:text-balance">{{ subtitle }}</p>
-    </div>
+    <component
+      :is="linked && touch ? NuxtLink : 'div'"
+      :to="linked && touch ? `/projects/${project.slug?.current}` : undefined"
+      class="story-card-caption mt-2 flex gap-4"
+    >
+      <div class="min-w-0 flex-1">
+        <p>{{ project.title }}</p>
+        <p v-if="subtitle" class="text-black/50 md:pr-20 md:text-balance">{{ subtitle }}</p>
+      </div>
+      <span
+        v-if="linked && touch"
+        class="story-card-open flex size-7 shrink-0 items-center justify-center self-start rounded-full"
+      >
+        <AppIcon :icon="ArrowUpRight" />
+      </span>
+    </component>
   </component>
 </template>
 
@@ -250,6 +356,10 @@ function onLeave() {
 /* Cursor pill. Appearing: the circle grows from 0.4 with a slight overshoot,
    then the icon pops in 60ms behind it, so it reads as two beats. Leaving:
    one quick shrink and fade, no overshoot. */
+.story-card-cursor {
+  will-change: translate;
+}
+
 .story-card-cursor > span {
   translate: -50% -50%;
   opacity: 0;
@@ -292,5 +402,32 @@ function onLeave() {
 
 .story-card-bar.is-active {
   background: #fff;
+}
+
+/* Touch: tapping steps through the images. Each tap cuts instantly (the
+   layers have no transition) and tints briefly as press feedback. */
+.story-card-media.is-touch {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.story-card-media.is-pressed .story-card-tint {
+  opacity: 1;
+  transition-duration: 0ms;
+}
+
+.story-card-caption {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.story-card-open {
+  background: rgb(0 0 0 / 0.05);
+  transition: transform 160ms var(--ease-out-quint);
+}
+
+.story-card-caption:active .story-card-open {
+  transform: scale(0.94);
 }
 </style>

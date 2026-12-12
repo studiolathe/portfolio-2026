@@ -118,10 +118,7 @@ const isHomeHidden = computed(
       <!-- Full width, so the carousel can run past the column's edges. -->
       <section v-if="!holding && selectedWork.length" class="selected-work mt-20 md:mt-28">
         <div class="home-col">
-          <DetailRow
-            v-reveal
-            :label="`Selected work${selectedWork.length > 1 ? 's [' + selectedWork.length + ']' : ''}`"
-          />
+          <DetailRow v-reveal :label="`Selected work${selectedWork.length > 1 ? 's' : ''}`" />
         </div>
 
         <!-- Carousel: cards the grid's width, the first one on the column's
