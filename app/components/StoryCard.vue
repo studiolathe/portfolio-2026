@@ -22,7 +22,8 @@ import { useProjectStore } from '~/stores/project'
 //
 // Touch screens (no hover): tap the right of the image for the next one, the
 // left third to go back, starting from the hero. Bars always show. The image
-// no longer opens the project; the title row below does, with an arrow.
+// no longer opens the project; the title row below does, with an arrow
+// button under the text.
 const props = defineProps({
   project: { type: Object, required: true },
 })
@@ -339,13 +340,13 @@ function onLeave() {
       <div class="min-w-0 flex-1">
         <p>{{ project.title }}</p>
         <p v-if="subtitle" class="text-black/50 md:pr-20 md:text-balance">{{ subtitle }}</p>
+        <span
+          v-if="linked && touch"
+          class="story-card-open mt-2 flex size-7 items-center justify-center rounded-[6px]"
+        >
+          <AppIcon :icon="ArrowUpRight" />
+        </span>
       </div>
-      <span
-        v-if="linked && touch"
-        class="story-card-open flex size-7 shrink-0 items-center justify-center self-start rounded-full"
-      >
-        <AppIcon :icon="ArrowUpRight" />
-      </span>
     </component>
   </component>
 </template>
@@ -483,10 +484,10 @@ function onLeave() {
 
 .story-card-open {
   background: rgb(0 0 0 / 0.05);
-  transition: transform 160ms var(--ease-out-quint);
+  transition: scale 150ms var(--ease-out-quint);
 }
 
 .story-card-caption:active .story-card-open {
-  transform: scale(0.94);
+  scale: 0.96;
 }
 </style>
