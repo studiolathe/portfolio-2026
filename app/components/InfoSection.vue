@@ -16,15 +16,9 @@ const query = groq`*[_type == "infoPage"][0]{
 
 const { data } = await useSanityQuery(query)
 
-const haikus = [
-  ['Morning code wakes slow', 'Small cursors blink into light', 'Pages breathe again'],
-  ['Glass screens hold the rain', 'Quiet systems start to hum', 'Ideas find their shape'],
-  ['Green letters appear', 'One by one the site speaks back', 'Night folds into dawn'],
-]
-
 // Picked once in useState so the server-rendered and hydrated haiku match.
 const haiku = useState('info-haiku', () =>
-  haikus[Math.floor(Math.random() * haikus.length)].join('\n')
+  HAIKUS[Math.floor(Math.random() * HAIKUS.length)].join('\n')
 )
 
 const columns = [

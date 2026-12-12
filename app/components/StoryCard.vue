@@ -1,5 +1,5 @@
 <script setup lang="js">
-import { ArrowUpRight, Maximize2 } from 'lucide-vue-next'
+import { ArrowUpRight } from 'lucide-vue-next'
 import { useProjectStore } from '~/stores/project'
 
 // A project as a story card: its hero, with the title and subtitle below.
@@ -12,7 +12,7 @@ import { useProjectStore } from '~/stores/project'
 // swap is instant, because scrubbing changes it constantly. Leaving the card
 // returns to the hero.
 //
-// Cursor: with a mouse, the pointer becomes a round pill with an expand icon that follows it
+// Cursor: with a mouse, the pointer becomes a round pill with the open arrow (as on touch) that follows it
 // across the media (moved by transform, outside Vue's render loop).
 //
 // Bars: the bar area splits into 10 equal columns and each bar takes one,
@@ -58,6 +58,11 @@ const primed = ref(false)
 // everything else, the hero included, is hidden. Preloading (below) is what
 // keeps the next slide from arriving blank.
 // Sanity images at a size that fits the card, not the full-resolution original.
+// Card videos start 1s in, and their still comes from the same moment: some
+// open on a blank or fading frame that reads as a flash when scrubbing.
+const VIDEO_START = 1
+const muxStill = (playbackId) =>
+  `https://image.mux.com/${playbackId}/thumbnail.webp?time=${VIDEO_START}&width=1200`
 const CARD_SIZES = '(min-width: 48rem) 60vw, 85vw'
 const cursorShown = ref(false)
 const cursorEl = ref(null)
@@ -84,6 +89,21 @@ const upcoming = computed(() => {
   const next = touchFrames.value[(frame.value + 1) % touchFrames.value.length]
   return next === hero.value ? -1 : segments.value.indexOf(next)
 })
+
+// Videos stay mounted once shown and pause while another frame is showing,
+// so coming back resumes where it was rather than starting over.
+const seenVideos = reactive(new Set())
+watch(active, (index) => {
+  if (index >= 0 && segments.value[index]?.playbackId) seenVideos.add(index)
+})
+
+function syncPlayback() {
+  mediaEl.value?.querySelectorAll('mux-video[data-segment]').forEach((video) => {
+    if (Number(video.dataset.segment) === active.value) video.play?.()?.catch?.(() => {})
+    else video.pause?.()
+  })
+}
+watch([active, upcoming], () => nextTick(syncPlayback))
 
 const bars = computed(() => (touch.value ? touchFrames.value : segments.value))
 const activeBar = computed(() => (touch.value ? frame.value : active.value))
@@ -125,11 +145,12 @@ onMounted(() => {
   touch.value = window.matchMedia('(hover: none)').matches
 })
 
-// Touch has no hover to warm things up: start loading the card's other
-// images as it comes near the screen, so the first tap is instant. (Waits
-// for the project's media, which can arrive after mount.)
+// Start loading the card's other images (and its videos' still frames) as it
+// comes near the screen, so the first hover or tap shows them at once rather
+// than the empty card. (Waits for the project's media, which can arrive
+// after mount.)
 watch(
-  () => touch.value && touchFrames.value.length > 1 && !primed.value && mediaEl.value,
+  () => bars.value.length > 1 && !primed.value && mediaEl.value,
   (shouldWatch) => {
     nearObserver?.disconnect()
     if (!shouldWatch) return
@@ -278,14 +299,29 @@ function onLeave() {
                showing or (on touch) up next. -->
           <div v-if="primed" class="absolute inset-0" aria-hidden="true">
             <template v-for="(media, index) in segments" :key="index">
+              <!-- A video's first frame, loaded with the images: shows the
+                   instant it's chosen, under the video until that plays. -->
+              <img
+                v-if="media.playbackId"
+                :src="muxStill(media.playbackId)"
+                alt=""
+                decoding="async"
+                class="story-card-fill story-card-layer"
+                :class="{ 'is-active': index === active }"
+              />
               <MuxVideo
-                v-if="media.playbackId && (index === active || index === upcoming)"
+                v-if="
+                  media.playbackId &&
+                  (index === active || index === upcoming || seenVideos.has(index))
+                "
                 :playback-id="media.playbackId"
+                :data-segment="index"
+                :start-time="VIDEO_START"
                 class="story-card-fill story-card-layer"
                 :class="{ 'is-active': index === active }"
               />
               <img
-                v-else-if="media.url"
+                v-else-if="!media.playbackId && media.url"
                 :src="sanitySrc(media.url)"
                 :srcset="sanitySrcset(media.url)"
                 :sizes="CARD_SIZES"
@@ -323,7 +359,7 @@ function onLeave() {
         aria-hidden="true"
       >
         <span class="flex size-9 items-center justify-center rounded-full bg-green-500">
-          <AppIcon :icon="Maximize2" />
+          <AppIcon :icon="ArrowUpRight" />
         </span>
       </div>
     </div>
@@ -404,11 +440,13 @@ function onLeave() {
   transition: opacity 200ms ease;
 }
 
+/* TEMP: hover dim switched off; restore this rule to bring it back.
 @media (hover: hover) and (pointer: fine) {
   .story-card:hover .story-card-tint {
     opacity: 1;
   }
 }
+*/
 
 /* Cursor pill. Appearing: the circle grows from 0.4 with a slight overshoot,
    then the icon pops in 60ms behind it, so it reads as two beats. Leaving:

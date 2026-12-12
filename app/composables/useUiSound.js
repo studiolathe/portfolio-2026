@@ -1,17 +1,17 @@
-// Small synthesised UI sounds (Web Audio, no files), modelled on a
-// mechanical keyboard switch. A keystroke is two parts:
-//   - click: a very short burst of noise through a band-pass filter (the
-//     switch's contact), decaying in ~25ms
-//   - thock: a low, fast-decaying sine (the keycap bottoming out)
-// Opening a project is a full keystroke (press, then release ~70ms later);
-// closing is a lighter, higher single release.
+// Small synthesised UI sounds (Web Audio, no files): bubbles. Each sound is
+// one or two "bloops", a sine whose pitch slides quickly while it fades,
+// like a bubble popping at the surface. Rising pitch reads as opening,
+// falling as closing.
+//   - Projects: open is two rising bubbles (a big one, then a small one);
+//     close is one bubble sliding down.
+//   - Small toggles (the footer links): a single small bubble, up to open,
+//     down to close, quieter than a project.
 //
 // Browsers only start audio after a user gesture; the first click or key
 // press unlocks it, and later sounds (e.g. closing by scrolling out) play
 // from the already-running context.
 
 let ctx = null
-let noise = null
 
 function context() {
   if (typeof window === 'undefined') return null
@@ -22,43 +22,22 @@ function context() {
   return ctx
 }
 
-// 100ms of white noise, made once and reused by every click.
-function noiseBuffer(audio) {
-  if (noise) return noise
-  noise = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.1), audio.sampleRate)
-  const data = noise.getChannelData(0)
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-  return noise
-}
+const VOLUME = 0.12
 
-const VOLUME = 0.07
-
-function envelope(audio, at, peak, decay) {
-  const gain = audio.createGain()
-  gain.gain.setValueAtTime(0.0001, at)
-  gain.gain.exponentialRampToValueAtTime(peak, at + 0.002)
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + decay)
-  return gain
-}
-
-function click(audio, at, { tone = 3200, level = 1, decay = 0.025 } = {}) {
-  const src = audio.createBufferSource()
-  src.buffer = noiseBuffer(audio)
-  const band = audio.createBiquadFilter()
-  band.type = 'bandpass'
-  band.frequency.value = tone
-  band.Q.value = 1.2
-  src.connect(band).connect(envelope(audio, at, VOLUME * level, decay)).connect(audio.destination)
-  src.start(at)
-  src.stop(at + decay + 0.01)
-}
-
-function thock(audio, at, { pitch = 140, level = 1, decay = 0.05 } = {}) {
+// One bubble: pitch slides from `from` to `to` (Hz) over `slide` seconds,
+// with a near-instant attack and a quick exponential fade over `decay`.
+function bubble(audio, at, { from, to, slide = 0.06, decay = 0.09, level = 1 }) {
   const osc = audio.createOscillator()
   osc.type = 'sine'
-  osc.frequency.setValueAtTime(pitch * 1.6, at)
-  osc.frequency.exponentialRampToValueAtTime(pitch, at + 0.02)
-  osc.connect(envelope(audio, at, VOLUME * 0.8 * level, decay)).connect(audio.destination)
+  osc.frequency.setValueAtTime(from, at)
+  osc.frequency.exponentialRampToValueAtTime(to, at + slide)
+
+  const gain = audio.createGain()
+  gain.gain.setValueAtTime(0.0001, at)
+  gain.gain.exponentialRampToValueAtTime(VOLUME * level, at + 0.004)
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + decay)
+
+  osc.connect(gain).connect(audio.destination)
   osc.start(at)
   osc.stop(at + decay + 0.01)
 }
@@ -75,18 +54,25 @@ export function useUiSound() {
   return {
     // Call from a gesture handler so the context can start.
     unlock: () => context(),
-    // Press (click + thock), then a quieter release.
+    // Two rising bubbles: a fuller one, then a small, higher one.
     open: () =>
       play((audio, at) => {
-        click(audio, at, { tone: 2800 })
-        thock(audio, at)
-        click(audio, at + 0.07, { tone: 3800, level: 0.45, decay: 0.018 })
+        bubble(audio, at, { from: 280, to: 760, slide: 0.07, decay: 0.11 })
+        bubble(audio, at + 0.075, { from: 520, to: 1250, slide: 0.05, decay: 0.08, level: 0.6 })
       }),
-    // A single light release: higher, shorter, no thock.
+    // One bubble sliding back down.
     close: () =>
       play((audio, at) => {
-        click(audio, at, { tone: 4200, level: 0.6, decay: 0.02 })
-        thock(audio, at, { pitch: 180, level: 0.4, decay: 0.035 })
+        bubble(audio, at, { from: 820, to: 340, slide: 0.07, decay: 0.1, level: 0.8 })
+      }),
+    // Small toggles: one little bubble, up to open, down to close.
+    toggleOpen: () =>
+      play((audio, at) => {
+        bubble(audio, at, { from: 480, to: 1150, slide: 0.045, decay: 0.07, level: 0.6 })
+      }),
+    toggleClose: () =>
+      play((audio, at) => {
+        bubble(audio, at, { from: 1000, to: 520, slide: 0.04, decay: 0.06, level: 0.45 })
       }),
   }
 }

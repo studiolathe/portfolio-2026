@@ -134,9 +134,16 @@ onBeforeUnmount(() => {
       <article v-else-if="project" class="mx-auto max-w-[65.5rem] px-5">
         <!-- Entrances (v-reveal) land as the panel finishes sliding up:
              title, then subtitle, description and categories in turn. -->
-        <header v-reveal class="mx-auto max-w-[43rem] py-[20vh] text-center" style="--d: 200ms">
+        <header
+          v-reveal
+          class="project-header mx-auto max-w-[43rem] pb-[20vh] text-center"
+          style="--d: 200ms"
+        >
           <h1 class="project-display">{{ project.title }}</h1>
-          <p v-if="project.subtitle || project.year" class="project-display text-white/45">
+          <p
+            v-if="project.subtitle || project.year"
+            class="project-display text-balance text-white/45"
+          >
             {{ project.subtitle || project.year }}
           </p>
         </header>
@@ -168,7 +175,7 @@ onBeforeUnmount(() => {
           </li>
         </ul>
 
-        <ProjectGallery :blocks="galleryBlocks" :title="project.title" class="mt-16" />
+        <ProjectGallery :blocks="galleryBlocks" :title="project.title" class="mt-10" />
       </article>
     </div>
     <div class="h-screen" aria-hidden="true" />
@@ -176,6 +183,13 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* The fixed header (breadcrumb, Back) covers the top of the panel, so the
+   title's top space counts from the header's bottom edge (2.8rem down),
+   matching the 20vh below the subtitle. */
+.project-header {
+  padding-top: calc(20vh + 2.8rem);
+}
+
 .project-intro :deep(p + p) {
   margin-top: 1em;
 }
