@@ -373,6 +373,10 @@
   animation-delay: calc(var(--d, 0ms) + 180ms);
 }
 
+[data-reveal] > :nth-child(n + 5) {
+  animation-delay: calc(var(--d, 0ms) + 240ms);
+}
+
 [data-reveal][data-in] > * {
   animation-play-state: running;
 }

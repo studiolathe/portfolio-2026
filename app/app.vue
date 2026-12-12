@@ -144,7 +144,12 @@ useHead({
     { name: 'color-scheme', content: 'light only' },
   ],
   // Without JavaScript nothing triggers v-reveal, so show it all as is.
-  noscript: [{ innerHTML: '<style>[data-reveal] > * { animation: none !important; }</style>' }],
+  noscript: [
+    {
+      innerHTML:
+        '<style>[data-reveal] > * { animation: none !important; } .media-image { opacity: 1 !important; }</style>',
+    },
+  ],
 })
 </script>
 

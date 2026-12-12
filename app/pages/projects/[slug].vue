@@ -124,13 +124,17 @@ onBeforeUnmount(() => {
          panel, followed by a viewport-tall transparent spacer that lets the
          panel scroll out of the top to reveal the index again. -->
     <div data-overlay-panel class="dark relative min-h-screen bg-[#232323] pb-[25vh] text-white">
-      <div v-if="pending" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Loading project…</div>
+      <!-- While loading the panel stays empty; the content's entrance plays
+           once it lands (a loading line mid-slide reads as broken). -->
+      <div v-if="pending" aria-busy="true" />
       <div v-else-if="error" class="mx-auto max-w-3xl px-8 pt-8 text-sm">
         Unable to load project.
       </div>
 
       <article v-else-if="project" class="mx-auto max-w-[65.5rem] px-5">
-        <header class="mx-auto max-w-[43rem] py-[20vh] text-center">
+        <!-- Entrances (v-reveal) land as the panel finishes sliding up:
+             title, then subtitle, description and categories in turn. -->
+        <header v-reveal class="mx-auto max-w-[43rem] py-[20vh] text-center" style="--d: 200ms">
           <h1 class="project-display">{{ project.title }}</h1>
           <p v-if="project.subtitle || project.year" class="project-display text-white/45">
             {{ project.subtitle || project.year }}
@@ -138,13 +142,20 @@ onBeforeUnmount(() => {
         </header>
 
         <!-- Description: rich text (one size, links), else the old plain text. -->
-        <div v-if="hasIntro" class="project-prose project-intro mx-auto max-w-[43rem]">
+        <div
+          v-if="hasIntro"
+          v-reveal
+          class="project-prose project-intro mx-auto max-w-[43rem]"
+          style="--d: 320ms"
+        >
           <SanityContent v-if="project.intro?.length" :value="project.intro" />
           <p v-else>{{ project.description }}</p>
         </div>
 
         <ul
           v-if="project.categories?.length"
+          v-reveal
+          style="--d: 400ms"
           class="mx-auto flex max-w-[43rem] flex-wrap justify-center gap-2"
           :class="{ 'mt-10': hasIntro }"
         >

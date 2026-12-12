@@ -12,17 +12,33 @@ const props = defineProps({
 // ratio so every item in the row comes out the same height, uncropped.
 function ratioOf(media) {
   if (media.width && media.height) return media.width / media.height
-  const [w, h] = String(media.aspectRatio || '').split(':').map(Number)
+  const [w, h] = String(media.aspectRatio || '')
+    .split(':')
+    .map(Number)
   return w && h ? w / h : 16 / 9
 }
 
 function toItem(raw, fallbackKey) {
   const media = toMedia(raw)
   if (!media.url && !media.playbackId) return null
-  return { key: raw._key || fallbackKey, caption: raw.caption || '', ratio: ratioOf(media), ...media }
+  return {
+    key: raw._key || fallbackKey,
+    caption: raw.caption || '',
+    ratio: ratioOf(media),
+    ...media,
+  }
 }
 
 const WIDTHS = ['full', 'half', 'third']
+
+// Rendered widths, for picking image sizes: the article is at most 62.5rem
+// of content; below md every block is full width.
+const SIZES = {
+  full: '(min-width: 65.5rem) 62.5rem, 100vw',
+  half: '(min-width: 65.5rem) 31rem, (min-width: 48rem) 50vw, 100vw',
+  third: '(min-width: 65.5rem) 20.5rem, (min-width: 48rem) 33vw, 100vw',
+}
+const ROW_SIZES = '(min-width: 65.5rem) 31rem, (min-width: 48rem) 50vw, 100vw'
 const widthOf = (block) => (WIDTHS.includes(block.width) ? block.width : 'full')
 
 const items = computed(() =>
@@ -30,10 +46,14 @@ const items = computed(() =>
     .map((block, index) => {
       const key = block._key || `block-${index}`
       if (block._type === 'textBlock') {
-        return block.text?.length ? { kind: 'text', key, width: widthOf(block), text: block.text } : null
+        return block.text?.length
+          ? { kind: 'text', key, width: widthOf(block), text: block.text }
+          : null
       }
       if (block._type === 'mediaRow') {
-        const media = (block.items || []).map((item, i) => toItem(item, `${key}-${i}`)).filter(Boolean)
+        const media = (block.items || [])
+          .map((item, i) => toItem(item, `${key}-${i}`))
+          .filter(Boolean)
         if (media.length > 1) return { kind: 'row', key, width: 'full', media }
         return media.length ? { kind: 'media', key, width: 'full', media: media[0] } : null
       }
@@ -51,6 +71,7 @@ const items = computed(() =>
            half/third text sits at the top of its column, beside the media. -->
       <div
         v-if="item.kind === 'text'"
+        v-reveal
         class="project-prose"
         :class="[
           `block-${item.width}`,
@@ -62,17 +83,18 @@ const items = computed(() =>
 
       <div v-else-if="item.kind === 'row'" class="media-row block-full">
         <figure
-          v-for="media in item.media"
+          v-for="(media, index) in item.media"
           :key="media.key"
+          v-reveal
           class="media-row-item"
-          :style="{ '--ratio': media.ratio }"
+          :style="{ '--ratio': media.ratio, '--d': `${index * 60}ms` }"
         >
-          <ProjectMedia :media="media" :alt="title" />
+          <ProjectMedia :media="media" :alt="title" :sizes="ROW_SIZES" />
         </figure>
       </div>
 
-      <figure v-else :class="`block-${item.width}`">
-        <ProjectMedia :media="item.media" :alt="title" />
+      <figure v-else v-reveal :class="`block-${item.width}`">
+        <ProjectMedia :media="item.media" :alt="title" :sizes="SIZES[item.width]" />
       </figure>
     </template>
   </div>
@@ -80,12 +102,9 @@ const items = computed(() =>
 
 <style scoped>
 /* Every image and video in the gallery has the site's 6px corners, as on
-   the home's story cards. */
-.project-gallery figure :deep(img),
+   the home's story cards (ProjectMedia's frame clips them). */
 .project-gallery figure :deep(mux-video) {
   display: block;
-  overflow: hidden;
-  border-radius: 6px;
 }
 
 @media (min-width: 48rem) {
@@ -128,6 +147,14 @@ const items = computed(() =>
 
 .project-prose :deep(a) {
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+  transition: opacity 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .project-prose :deep(a:hover) {
+    opacity: 0.6;
+  }
 }
 </style>

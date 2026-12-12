@@ -41,6 +41,20 @@ export function projectHero(project) {
   )
 }
 
+// Sanity images at a requested width instead of the full-resolution original
+// (other URLs pass through). Use with a `sizes` attribute that matches where
+// the image sits.
+const isSanityImage = (url) => Boolean(url?.includes('cdn.sanity.io'))
+
+export function sanitySrc(url, width = 1200) {
+  return isSanityImage(url) ? `${url}?w=${width}&fit=max&auto=format` : url
+}
+
+export function sanitySrcset(url, widths = [600, 900, 1200, 1800]) {
+  if (!isSanityImage(url)) return undefined
+  return widths.map((w) => `${sanitySrc(url, w)} ${w}w`).join(', ')
+}
+
 export function shuffleInPlace(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))

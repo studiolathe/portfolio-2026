@@ -26,6 +26,9 @@ import { useProjectStore } from '~/stores/project'
 // button under the text.
 const props = defineProps({
   project: { type: Object, required: true },
+  // The carousel's current card (nearest the left edge): its open arrow
+  // turns to point straight right.
+  current: { type: Boolean, default: false },
 })
 
 const MAX_SEGMENTS = 6
@@ -56,13 +59,6 @@ const primed = ref(false)
 // keeps the next slide from arriving blank.
 // Sanity images at a size that fits the card, not the full-resolution original.
 const CARD_SIZES = '(min-width: 48rem) 60vw, 85vw'
-function cardSrcset(url) {
-  if (!url?.includes('cdn.sanity.io')) return undefined
-  return [600, 900, 1200, 1800].map((w) => `${url}?w=${w}&fit=max&auto=format ${w}w`).join(', ')
-}
-function cardSrc(url) {
-  return url?.includes('cdn.sanity.io') ? `${url}?w=1200&fit=max&auto=format` : url
-}
 const cursorShown = ref(false)
 const cursorEl = ref(null)
 
@@ -266,8 +262,8 @@ function onLeave() {
             />
             <img
               v-else-if="hero?.url"
-              :src="cardSrc(hero.url)"
-              :srcset="cardSrcset(hero.url)"
+              :src="sanitySrc(hero.url)"
+              :srcset="sanitySrcset(hero.url)"
               :sizes="CARD_SIZES"
               :alt="project.title"
               :width="hero.width"
@@ -290,8 +286,8 @@ function onLeave() {
               />
               <img
                 v-else-if="media.url"
-                :src="cardSrc(media.url)"
-                :srcset="cardSrcset(media.url)"
+                :src="sanitySrc(media.url)"
+                :srcset="sanitySrcset(media.url)"
                 :sizes="CARD_SIZES"
                 alt=""
                 decoding="async"
@@ -343,6 +339,7 @@ function onLeave() {
         <span
           v-if="linked && touch"
           class="story-card-open mt-2 flex size-7 items-center justify-center rounded-[6px]"
+          :class="{ 'is-current': current }"
         >
           <AppIcon :icon="ArrowUpRight" />
         </span>
@@ -485,6 +482,20 @@ function onLeave() {
 .story-card-open {
   background: rgb(0 0 0 / 0.05);
   transition: scale 150ms var(--ease-out-quint);
+}
+
+.story-card-open > svg {
+  transition: rotate 250ms var(--ease-out-quint);
+}
+
+.story-card-open.is-current > svg {
+  rotate: 45deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-card-open > svg {
+    transition: none;
+  }
 }
 
 .story-card-caption:active .story-card-open {

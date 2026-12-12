@@ -69,6 +69,36 @@ const selectedWork = computed(() => {
   return isCarousel.value ? work : work.slice(0, 4)
 })
 
+// Carousel: the card nearest the column's left edge (where cards snap) is
+// the current one; its open arrow turns to point straight right.
+const carousel = ref(null)
+const currentSlide = ref(0)
+let slideFrame = 0
+
+function measureCurrentSlide() {
+  slideFrame = 0
+  const scroller = carousel.value?.$el ?? carousel.value
+  if (!scroller) return
+  const edge =
+    scroller.getBoundingClientRect().left + parseFloat(getComputedStyle(scroller).paddingLeft)
+  let nearest = 0
+  let best = Infinity
+  ;[...scroller.querySelectorAll('.work-slide')].forEach((slide, index) => {
+    const distance = Math.abs(slide.getBoundingClientRect().left - edge)
+    if (distance < best) {
+      best = distance
+      nearest = index
+    }
+  })
+  currentSlide.value = nearest
+}
+
+function onCarouselScroll() {
+  if (!slideFrame) slideFrame = requestAnimationFrame(measureCurrentSlide)
+}
+
+onBeforeUnmount(() => cancelAnimationFrame(slideFrame))
+
 // Visibility across routes, as in HomeProjectIndex: stays visible under the
 // project overlay, fades out for other pages (info, artifacts), and leaves
 // layout while a flow page is showing.
@@ -125,9 +155,14 @@ const isHomeHidden = computed(
              left edge, the rest running off the right. Dragging or scrolling
              sideways pulls them out past the left edge of the viewport. -->
         <div v-if="isCarousel" v-reveal class="mt-4">
-          <BlossomCarousel class="work-carousel" :class="{ 'is-large': isLargeCards }">
-            <div v-for="project in selectedWork" :key="project._id" class="work-slide">
-              <StoryCard :project="project" />
+          <BlossomCarousel
+            ref="carousel"
+            class="work-carousel"
+            :class="{ 'is-large': isLargeCards }"
+            @scroll.passive="onCarouselScroll"
+          >
+            <div v-for="(project, index) in selectedWork" :key="project._id" class="work-slide">
+              <StoryCard :project="project" :current="index === currentSlide" />
             </div>
           </BlossomCarousel>
         </div>
