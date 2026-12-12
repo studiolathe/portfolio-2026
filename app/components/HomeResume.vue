@@ -9,6 +9,12 @@ import '@blossom-carousel/vue/style.css'
 // Mounted persistently in app.vue like HomeProjectIndex before it, so a
 // project opens as the overlay above it and closing reveals it unchanged.
 
+// holding: smtrnr.com's holding page, just the header row (name, role,
+// email), without Résumé, About, Selected work or Experience.
+const props = defineProps({
+  holding: { type: Boolean, default: false },
+})
+
 // Everything a story card needs from a project.
 const PROJECT_CARD_FIELDS = `
   _id,
@@ -69,7 +75,9 @@ const selectedWork = computed(() => {
 const route = useRoute()
 const isHomeVisibleOn = (path) => path === '/' || path.startsWith('/projects/')
 const flowLayout = useFlowLayout()
-const isHomeHidden = computed(() => !isHomeVisibleOn(route.path) || flowLayout.value)
+const isHomeHidden = computed(
+  () => !props.holding && (!isHomeVisibleOn(route.path) || flowLayout.value)
+)
 </script>
 
 <template>
@@ -88,11 +96,11 @@ const isHomeHidden = computed(() => !isHomeVisibleOn(route.path) || flowLayout.v
                 sam[at]studiolathe.com
               </a>
             </p>
-            <p class="text-right">Résumé</p>
+            <p v-if="!holding" class="text-right">Résumé</p>
           </div>
         </DetailRow>
 
-        <section class="mt-28 md:mt-40">
+        <section v-if="!holding" class="mt-28 md:mt-40">
           <DetailRow v-if="home?.about" v-reveal style="--d: 120ms" label="About">
             <div class="about-copy text-black/50">
               <SanityContent :value="home.about" />
@@ -102,7 +110,7 @@ const isHomeHidden = computed(() => !isHomeVisibleOn(route.path) || flowLayout.v
       </div>
 
       <!-- Full width, so the carousel can run past the column's edges. -->
-      <section v-if="selectedWork.length" class="selected-work mt-20 md:mt-28">
+      <section v-if="!holding && selectedWork.length" class="selected-work mt-20 md:mt-28">
         <div class="home-col">
           <DetailRow
             v-reveal
@@ -136,7 +144,7 @@ const isHomeHidden = computed(() => !isHomeVisibleOn(route.path) || flowLayout.v
 
       <div class="home-col">
         <section
-          v-if="home?.experience?.length"
+          v-if="!holding && home?.experience?.length"
           class="experience mt-20 flex flex-col gap-4 md:mt-28"
         >
           <DetailRow

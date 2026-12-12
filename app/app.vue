@@ -1,5 +1,11 @@
 <script setup lang="js">
 const route = useRoute()
+const siteMode = useSiteMode()
+
+// Keep everything but smtrnr.com out of search results.
+if (siteMode.noindex) {
+  useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
+}
 const router = useRouter()
 const colorMode = useColorMode()
 const flowLayout = useFlowLayout()
@@ -51,7 +57,9 @@ function onStageScroll() {
 }
 
 onMounted(() => {
-  document.querySelector('.page-stage')?.addEventListener('scroll', onStageScroll, { passive: true })
+  document
+    .querySelector('.page-stage')
+    ?.addEventListener('scroll', onStageScroll, { passive: true })
 })
 
 onBeforeUnmount(() => {
@@ -154,7 +162,13 @@ useHead({
 </script>
 
 <template>
-  <div class="">
+  <!-- smtrnr.com shows only the home's header row; the résumé subdomain and
+       previews get the full site (see shared/utils/siteMode.js). -->
+  <div v-if="siteMode.holding">
+    <HomeResume holding />
+  </div>
+
+  <div v-else>
     <Header />
 
     <!-- The home is mounted at the layout level so it persists across every

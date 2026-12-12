@@ -2,7 +2,16 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
-  modules: ['@nuxtjs/sanity', '@nuxt/image', '@pinia/nuxt', 'motion-v/nuxt', '@nuxtjs/color-mode'],
+  modules: [
+    '@nuxtjs/sanity',
+    '@nuxt/image',
+    '@pinia/nuxt',
+    'motion-v/nuxt',
+    '@nuxtjs/color-mode',
+    // Vercel Web Analytics (page views). Enable Analytics on the project in
+    // Vercel for it to collect.
+    '@vercel/analytics/nuxt',
+  ],
   css: ['~/assets/css/tailwind.css'],
   vue: {
     compilerOptions: {
@@ -29,6 +38,13 @@ export default defineNuxtConfig({
   },
   colorMode: {
     classSuffix: '', // Ensures the module uses the simple 'dark' class (e.g., <html class="dark">)
+  },
+  runtimeConfig: {
+    public: {
+      // '' picks the site by hostname (shared/utils/siteMode.js); set
+      // NUXT_PUBLIC_SITE_MODE=holding or =full to force one.
+      siteMode: '',
+    },
   },
   app: {
     // Sequenced out-in transition between top-level pages; the full config
