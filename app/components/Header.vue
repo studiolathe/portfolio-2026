@@ -1,4 +1,5 @@
 <script setup lang="js">
+import { ArrowUp } from 'lucide-vue-next'
 import { useProjectStore } from '~/stores/project'
 
 const projectStore = useProjectStore()
@@ -87,6 +88,28 @@ function onScroll(event) {
   }, SETTLE_MS)
 }
 
+// Title on the left. The project page puts its project in the store; the
+// last one is kept while the page closes, so the title doesn't blank out
+// mid-transition. It's shown only once mounted: the header renders before the
+// page sets the title on the server, so showing it there would mismatch on
+// hydration (it fades in instead).
+const lastProjectTitle = ref('')
+watch(
+  () => projectStore.currentProjectTitle,
+  (title) => {
+    if (title && route.path.startsWith('/projects/')) lastProjectTitle.value = title
+  },
+  { immediate: true }
+)
+
+const isMounted = ref(false)
+const pageTitle = computed(() => {
+  if (!isMounted.value) return ''
+  if (route.path.startsWith('/projects/')) return lastProjectTitle.value
+  const name = route.path.split('/')[1] || ''
+  return name.charAt(0).toUpperCase() + name.slice(1)
+})
+
 // Opening and closing a project plays a quiet tick: rising into a project,
 // falling back out. Keyed off the route so every way in and out (card click,
 // Esc, back button, scrolling the panel away) sounds the same.
@@ -105,6 +128,7 @@ watch(
 const unlockSound = () => sound.unlock()
 
 onMounted(() => {
+  isMounted.value = true
   window.addEventListener('pointerdown', unlockSound, { once: true, capture: true })
   window.addEventListener('keydown', unlockSound, { once: true, capture: true })
   window.addEventListener('scroll', onScroll, { capture: true, passive: true })
@@ -131,19 +155,24 @@ onBeforeUnmount(() => {
 
 <template>
   <header
-    class="site-nav ease-portfolio fixed top-0 right-0 left-0 z-100 flex items-center justify-between p-3 transition-[opacity,translate,color] duration-500 dark:text-white"
+    class="site-nav ease-portfolio fixed top-0 right-0 left-0 z-100 flex items-center justify-between p-6 transition-[opacity,translate,color] duration-500 dark:text-white"
     ref="headerRef"
     :class="{ dark: isOverDarkPanel }"
   >
-    <!-- On the home its own header row carries the name, so only project
-         pages show it here. -->
-    <NuxtLink
+    <!-- Breadcrumb: "Selected / {project title}" on project pages ("Selected"
+         goes back to the home, like Back and Esc). Other pages show their
+         name. The home has its own header row, so shows nothing here. -->
+    <p
       v-if="route.path !== '/'"
-      class="nav-item rounded-xs text-sm leading-none transition-opacity duration-300 hover:underline"
-      :class="{ 'opacity-0': isScrolled }"
-      to="/"
-      >Projects</NuxtLink
+      class="nav-item nav-title text-sm leading-none"
+      :class="{ 'is-hidden': isScrolled || !pageTitle }"
     >
+      <template v-if="isProject(route.path)">
+        <NuxtLink to="/" class="nav-crumb">Selected</NuxtLink>
+        <span class="nav-crumb-sep" aria-hidden="true">/</span>
+      </template>
+      {{ pageTitle }}
+    </p>
     <span v-else />
     <nav class="relative flex items-center text-sm leading-none">
       <div class="nav-items flex items-center gap-1" :class="{ 'is-shifted': isScrolled }">
@@ -156,33 +185,51 @@ onBeforeUnmount(() => {
         <!-- Closes the project (the Escape key does the same). -->
         <NuxtLink
           v-if="route.path !== '/'"
-          class="nav-item rounded-xs transition-colors duration-300"
+          class="nav-item nav-esc transition-colors duration-300"
           :class="{ 'is-scrolled': isScrolled }"
           to="/"
-          aria-label="Close project (Esc)"
+          aria-label="Back to projects (Esc)"
         >
-          <kbd class="esc-key">esc</kbd>
+          Back
         </NuxtLink>
       </div>
       <button
         type="button"
-        class="nav-item nav-arrow is-scrolled rounded-xs"
+        class="nav-item nav-arrow is-scrolled"
         :class="{ 'is-visible': isScrolled }"
         :inert="!isScrolled"
         aria-label="Back to top"
         @click="scrollToTop"
       >
-        ↑
+        <AppIcon :icon="ArrowUp" />
       </button>
     </nav>
   </header>
 </template>
 
 <style scoped>
-/* Padding is always on so toggling the background never shifts the text. */
+/* Every item is a fixed-height pill with its text centred, so the esc pill
+   and the arrow match. Padding is always on so toggling the background
+   never shifts the text. */
 .nav-item {
-  padding: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--nav-item-size);
+  padding-inline: 0.625rem;
+  line-height: 1;
+  border-radius: 6px;
   background-color: transparent;
+}
+
+.site-nav {
+  --nav-item-size: 1.75rem;
+}
+
+/* The nav holds its row height even when empty (the home has no esc), so
+   the arrow, centred on that row, sits where it does on project pages. */
+.site-nav > nav {
+  min-height: var(--nav-item-size);
 }
 
 .nav-item.is-scrolled {
@@ -195,29 +242,53 @@ onBeforeUnmount(() => {
   color: #fff;
 }
 
-/* Keycap: a thin rounded outline around "esc"; fills in on hover. */
-.esc-key {
-  display: inline-block;
-  padding: 0.2rem 0.4rem;
-  font-family: inherit;
-  font-size: 0.75rem;
-  line-height: 1;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  opacity: 0.7;
-  transition:
-    opacity 150ms ease,
-    background-color 150ms ease,
-    color 150ms ease;
+.nav-title {
+  transition: opacity 300ms ease;
+}
+
+.nav-title.is-hidden {
+  opacity: 0;
+}
+
+.nav-crumb {
+  opacity: 0.6;
+  transition: opacity 150ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  a:hover .esc-key {
+  .nav-crumb:hover {
     opacity: 1;
   }
 }
 
-a:active .esc-key {
+.nav-crumb-sep {
+  margin-inline: 0.35em;
+  opacity: 0.6;
+}
+
+/* Back: plain text like "Projects", dimmed until hovered. Esc does the
+   same. */
+.nav-esc {
+  opacity: 0.6;
+  transition:
+    opacity 150ms ease,
+    scale 150ms var(--ease-out-quint),
+    background-color 300ms ease,
+    color 300ms ease;
+}
+
+.nav-esc.is-scrolled {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-esc:hover {
+    opacity: 1;
+  }
+}
+
+.nav-esc:active,
+.nav-arrow:active {
   scale: 0.96;
 }
 
@@ -226,7 +297,7 @@ a:active .esc-key {
    first and the arrow follows; leaving, the arrow goes first. */
 .nav-items,
 .nav-arrow {
-  --nav-arrow-size: 1.625rem;
+  --nav-arrow-size: var(--nav-item-size);
   --nav-shift-ms: 500ms;
   --nav-arrow-ms: 300ms;
 }
@@ -244,11 +315,8 @@ a:active .esc-key {
   position: absolute;
   top: 50%;
   right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: var(--nav-arrow-size);
-  height: var(--nav-arrow-size);
+  padding-inline: 0;
   cursor: pointer;
   opacity: 0;
   pointer-events: none;

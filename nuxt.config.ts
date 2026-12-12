@@ -34,6 +34,17 @@ export default defineNuxtConfig({
     // Sequenced out-in transition between top-level pages; the full config
     // (hooks, durations) is passed to <NuxtPage> in app.vue.
     pageTransition: { name: 'fade-page', mode: 'out-in' },
+    // Favicon set, generated from public/Avatar.png: small sizes are cropped
+    // in on the face so it reads at 16px; larger ones use the whole image.
+    head: {
+      link: [
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico', sizes: '48x48' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
+        { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+        { rel: 'manifest', href: '/site.webmanifest' },
+      ],
+    },
   },
   nitro: {
     // Proxy Sanity Studio (running locally via `npm run studio`) so it's

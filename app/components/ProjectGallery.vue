@@ -54,7 +54,7 @@ const items = computed(() =>
         class="project-prose"
         :class="[
           `block-${item.width}`,
-          item.width === 'full' ? 'mx-auto w-full max-w-[43rem] py-16' : 'py-2 md:pr-6',
+          item.width === 'full' ? 'mx-auto w-full max-w-[43rem] py-[15vh]' : 'py-2 md:pr-6',
         ]"
       >
         <SanityContent :value="item.text" />
@@ -79,6 +79,15 @@ const items = computed(() =>
 </template>
 
 <style scoped>
+/* Every image and video in the gallery has the site's 6px corners, as on
+   the home's story cards. */
+.project-gallery figure :deep(img),
+.project-gallery figure :deep(mux-video) {
+  display: block;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
 @media (min-width: 48rem) {
   .block-full {
     grid-column: span 6;

@@ -385,20 +385,27 @@
     color 200ms ease;
 }
 
-/* link-arrow: hangs in the gutter left of the link's text (absolutely
-   placed, so the text never moves) and slides in toward it on hover.
-   Markup: <span class="link-arrow" aria-hidden="true">→</span> first inside
-   a .link-draw link. */
+/* link-arrow: an up-right arrow icon hanging in the gutter left of the
+   link's text (absolutely placed, so the text never moves). It's centred on
+   the first line's cap height rather than the line box, and on hover slides
+   in along its own diagonal.
+   Markup: <span class="link-arrow" aria-hidden="true"><ArrowUpRight /></span>
+   first inside a .link-draw link. */
 .link-draw:has(.link-arrow) {
   position: relative;
 }
 
 .link-arrow {
   position: absolute;
+  top: 0;
   right: 100%;
-  padding-right: 0.4em;
+  display: flex;
+  align-items: center;
+  height: 1lh;
+  padding-right: 0.35em;
   opacity: 0;
-  transform: translateX(-6px);
+  translate: 0 -0.08em;
+  transform: translate(-4px, 4px);
   pointer-events: none;
   transition:
     opacity 120ms ease,
@@ -442,14 +449,22 @@
   }
 }
 
-/* Project pages: title/subtitle and the copy between media share large
-   sizes, as in the reference layout. */
+/* Project pages: the title/subtitle is large; the copy (the description and
+   text blocks between media) is 18px, centred. */
 .project-display {
   font-size: clamp(1.75rem, 2.5vw, 2.25rem);
   line-height: 1.15;
 }
 
 .project-prose {
-  font-size: clamp(1.25rem, 1.8vw, 1.625rem);
-  line-height: 1.2;
+  font-size: 1.125rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* Emphasis in project copy (e.g. credits) is set in the secondary colour,
+   the same grey as the subtitle, rather than italic. */
+.project-prose em {
+  font-style: normal;
+  color: rgb(255 255 255 / 0.45);
 }

@@ -77,9 +77,49 @@ export const homePage = defineType({
       type: 'array',
       name: 'selectedWork',
       title: 'Selected work',
-      description: 'Up to 4 projects, shown as story cards in this order.',
+      description:
+        'Shown as story cards in this order. Grid shows up to 4; Carousel takes any number.',
       of: [defineArrayMember({ type: 'reference', to: [{ type: 'project' }] })],
-      validation: (rule) => rule.max(4).unique(),
+      validation: (rule) =>
+        rule
+          .unique()
+          .custom((value, context) =>
+            context.document?.selectedWorkLayout !== 'carousel' && (value?.length || 0) > 4
+              ? 'Grid shows up to 4 projects. Switch the layout to Carousel to show more.'
+              : true
+          ),
+    }),
+    defineField({
+      type: 'string',
+      name: 'selectedWorkLayout',
+      title: 'Selected work layout',
+      description:
+        'Grid: up to 4 cards across the column. Carousel: a row that starts at the column and runs off the right edge; drag or scroll it sideways.',
+      options: {
+        list: [
+          { title: 'Grid', value: 'grid' },
+          { title: 'Carousel', value: 'carousel' },
+        ],
+        layout: 'radio',
+        direction: 'horizontal',
+      },
+      initialValue: 'grid',
+    }),
+    defineField({
+      type: 'string',
+      name: 'selectedWorkCardSize',
+      title: 'Selected work card size',
+      description:
+        'Card width on desktop. Small: 24% of the column, 4 across. Large: 50%, 2 across.',
+      options: {
+        list: [
+          { title: 'Small (24%)', value: 'small' },
+          { title: 'Large (50%)', value: 'large' },
+        ],
+        layout: 'radio',
+        direction: 'horizontal',
+      },
+      initialValue: 'small',
     }),
     defineField({
       type: 'string',

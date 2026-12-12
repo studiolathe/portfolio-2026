@@ -39,6 +39,14 @@ export const project = defineType({
       name: "featured",
     }),
     defineField({
+      type: "boolean",
+      name: "hasCaseStudy",
+      title: "Has case study",
+      description:
+        "On: the card on the home opens this project's page. Off: the card is for show only, with no click-through or hover cursor.",
+      initialValue: true,
+    }),
+    defineField({
       type: "string",
       name: "subtitle",
       description: "Shown under the title on story cards. Falls back to the client.",
@@ -52,8 +60,38 @@ export const project = defineType({
       name: "year",
     }),
     defineField({
+      type: "array",
+      name: "intro",
+      title: "Description",
+      description: "The paragraph(s) under the title. One text size; select text to add a link.",
+      of: [
+        defineArrayMember({
+          type: "block",
+          styles: [{ title: "Normal", value: "normal" }],
+          lists: [],
+          marks: {
+            decorators: [],
+            annotations: [
+              defineArrayMember({
+                type: "object",
+                name: "link",
+                title: "Link",
+                fields: [defineField({ type: "url", name: "href" })],
+              }),
+            ],
+          },
+        }),
+      ],
+    }),
+    // Earlier plain-text description. Still shown when "Description" is
+    // empty; hidden unless it has a value, so it can be copied over and
+    // cleared.
+    defineField({
       type: "text",
       name: "description",
+      title: "Description (old, plain text)",
+      description: "Replaced by Description above. Copy the text there, then clear it here.",
+      hidden: ({ value }) => !value,
     }),
     defineField({
       type: "image",
@@ -70,13 +108,13 @@ export const project = defineType({
       name: "cardMedia",
       title: "Card hover media",
       description:
-        "Up to 4 images or videos for the home story card. Hovering the card scrubs through them left to right. Empty: the first 4 gallery assets.",
+        "2 to 6 images or videos for the home story card. Hovering the card scrubs through them left to right. Empty: the first 6 gallery assets. Fewer than 2: no scrub, just the hero.",
       of: [
         defineArrayMember({ type: "image", name: "image", options: { hotspot: true } }),
         defineArrayMember({ type: "mux.video", name: "video" }),
       ],
       options: { layout: "grid" },
-      validation: (rule) => rule.max(4),
+      validation: (rule) => rule.max(6),
     }),
     defineField({
       type: "array",
@@ -224,19 +262,21 @@ export const project = defineType({
     }),
     defineField({
       type: "array",
-      name: "tags",
-      description: "Shown as pills under the title, e.g. Visual Identity, Digital Design.",
-      of: [
-        defineArrayMember({
-          type: "string",
-        }),
-      ],
-      options: { layout: "tags" },
+      name: "categories",
+      description:
+        "Shown as pills under the title, in this order. Add new ones in Categories, or create one from here.",
+      of: [defineArrayMember({ type: "reference", to: [{ type: "category" }] })],
+      validation: (rule) => rule.unique(),
     }),
+    // Earlier single category. Still read by the site when "Categories" is
+    // empty; hidden unless it has a value, so it can be cleared.
     defineField({
       type: "reference",
       name: "category",
+      title: "Category (old, single)",
+      description: "Replaced by Categories above. Add this one there, then remove it here.",
       to: [{ type: "category" }],
+      hidden: ({ value }) => !value,
     }),
   ],
 });

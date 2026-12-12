@@ -1,17 +1,18 @@
 <script setup lang="js">
+import { Maximize2 } from 'lucide-vue-next'
 import { useProjectStore } from '~/stores/project'
 
 // A project as a story card: its hero, with the title and subtitle below.
-// On hover the media scales up slightly and a full-bleed tint fades in. Links to the project, which opens as the
+// On hover a full-bleed tint fades in. Links to the project, which opens as the
 // overlay above the home.
 //
 // Hover scrub: the card splits into equal left-to-right zones, one per hover
-// asset (the project's "Card hover media", else its first 4 gallery assets).
+// asset (the project's "Card hover media", else its first 6 gallery assets).
 // The pointer's zone picks the asset; bars along the top show which. The
 // swap is instant, because scrubbing changes it constantly. Leaving the card
 // returns to the hero.
 //
-// Cursor: with a mouse, the pointer becomes a round "⤢" pill that follows it
+// Cursor: with a mouse, the pointer becomes a round pill with an expand icon that follows it
 // across the media (moved by transform, outside Vue's render loop).
 //
 // Title and subtitle sit below the media, outside it.
@@ -19,9 +20,14 @@ const props = defineProps({
   project: { type: Object, required: true },
 })
 
-const MAX_SEGMENTS = 4
+const MAX_SEGMENTS = 6
 
 const projectStore = useProjectStore()
+
+// Projects without a case study ("Has case study" off in Sanity) show as a
+// plain card: no link, no cursor pill. Unset counts as on.
+const linked = computed(() => props.project.hasCaseStudy !== false)
+const NuxtLink = resolveComponent('NuxtLink')
 
 const hero = computed(() => projectHero(props.project))
 const subtitle = computed(() => props.project.subtitle || props.project.client)
@@ -58,8 +64,10 @@ function placeCursor(event, rect) {
 function onPointerMove(event) {
   if (event.pointerType !== 'mouse') return
   const rect = event.currentTarget.getBoundingClientRect()
-  placeCursor(event, rect)
-  cursorShown.value = true
+  if (linked.value) {
+    placeCursor(event, rect)
+    cursorShown.value = true
+  }
   if (segments.value.length < 2) return
   primed.value = true
   const x = Math.min(Math.max(event.clientX - rect.left, 0), rect.width - 1)
@@ -87,8 +95,9 @@ function onLeave() {
 </script>
 
 <template>
-  <NuxtLink
-    :to="`/projects/${project.slug?.current}`"
+  <component
+    :is="linked ? NuxtLink : 'div'"
+    :to="linked ? `/projects/${project.slug?.current}` : undefined"
     class="story-card block"
     @pointerenter="onEnter"
     @pointerleave="onLeave"
@@ -96,14 +105,14 @@ function onLeave() {
     <!-- The media panel: the scrub and the cursor pill both live here, so
          zones and the pill's bounds are measured against it alone. -->
     <div
-      class="story-card-media relative aspect-[4/5]"
+      class="story-card-media relative aspect-square"
+      :class="{ 'is-linked': linked }"
       @pointermove="onPointerMove"
       @pointerleave="onMediaLeave"
     >
       <!-- Everything visual is clipped to the card's rounded rect here. -->
       <div class="absolute inset-0 overflow-hidden rounded-[6px] bg-black/5">
-        <!-- Hero and hover media scale together on hover. -->
-        <div class="story-card-zoom absolute inset-0">
+        <div class="absolute inset-0">
           <div class="absolute inset-0">
             <MuxVideo
               v-if="hero?.playbackId"
@@ -159,6 +168,7 @@ function onLeave() {
       </div>
 
       <div
+        v-if="linked"
         ref="cursorEl"
         class="story-card-cursor pointer-events-none absolute top-0 left-0"
         :class="{ 'is-visible': cursorShown }"
@@ -167,25 +177,16 @@ function onLeave() {
         <span
           class="flex size-9 items-center justify-center rounded-full bg-green-500 backdrop-blur-md"
         >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.2"
-          >
-            <path d="M7 1h4v4M11 1 7 5M5 11H1V7M1 11l4-4" />
-          </svg>
+          <AppIcon :icon="Maximize2" />
         </span>
       </div>
     </div>
 
     <div class="mt-2">
       <p>{{ project.title }}</p>
-      <!-- <p v-if="subtitle" class="text-black/50">{{ subtitle }}</p> -->
+      <p v-if="subtitle" class="text-black/50 md:pr-20 md:text-balance">{{ subtitle }}</p>
     </div>
-  </NuxtLink>
+  </component>
 </template>
 
 <style scoped>
@@ -225,38 +226,24 @@ function onLeave() {
   background: rgb(255 255 255 / 0.35);
 }
 
-/* Hide the system cursor only over the media, where the pill replaces it. */
+/* Hide the system cursor only over a linked card's media, where the pill
+   replaces it. */
 @media (hover: hover) and (pointer: fine) {
-  .story-card-media {
+  .story-card-media.is-linked {
     cursor: none;
   }
 }
 
-/* Hovering anywhere on the card (image or caption): the media eases up a
-   touch and the tint fades in. At rest the image shows untinted. */
-.story-card-zoom {
-  transition: scale 300ms var(--ease-out-quint);
-}
-
+/* Hovering anywhere on the card (image or caption): the tint fades in. At
+   rest the image shows untinted. */
 .story-card-tint {
   opacity: 0;
   transition: opacity 200ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .story-card:hover .story-card-zoom {
-    scale: 1.03;
-    transition-duration: 500ms;
-  }
-
   .story-card:hover .story-card-tint {
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .story-card:hover .story-card-zoom {
-    scale: 1;
   }
 }
 

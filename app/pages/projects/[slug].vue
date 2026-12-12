@@ -3,6 +3,27 @@ import { useProjectStore } from '~/stores/project'
 
 definePageMeta({
   keepalive: false,
+  // Projects with "Has case study" off have no page: their cards don't link,
+  // and any visit (old link, typed URL) goes to the home instead. Checked
+  // before the page opens, so the overlay never starts. The list of those
+  // slugs is fetched once and shared from the server render to the client.
+  middleware: async (to) => {
+    const hiddenSlugs = useState('noCaseStudySlugs', () => null)
+    if (!hiddenSlugs.value) {
+      try {
+        hiddenSlugs.value = await useSanity().fetch(
+          '*[_type == "project" && hasCaseStudy == false].slug.current',
+          {},
+          { perspective: 'published' }
+        )
+      } catch {
+        return
+      }
+    }
+    if (hiddenSlugs.value.includes(to.params.slug)) {
+      return navigateTo('/', { replace: true, redirectCode: 302 })
+    }
+  },
 })
 
 const route = useRoute()
@@ -15,6 +36,8 @@ const slug = route.params.slug
 
 const MEDIA_ASSET = 'url, playbackId, data{aspect_ratio}, metadata{dimensions}'
 
+// "categories": the category titles for the pills, from the Categories list,
+// else the old single category.
 const query = groq`{
   "project": *[_type == "project" && slug.current == $slug][0]{
     _id,
@@ -23,10 +46,9 @@ const query = groq`{
     slug,
     year,
     client,
+    intro,
     description,
-    tags,
-    heroImage{asset->{${MEDIA_ASSET}}},
-    heroVideo{asset->{${MEDIA_ASSET}}},
+    "categories": coalesce(categories[]->title, [category->title])[defined(@)],
     assets[]{
       _key,
       _type,
@@ -43,26 +65,11 @@ const query = groq`{
 const { data, pending, error } = await useSanityQuery(query, { slug }, { perspective: 'published' })
 
 const project = computed(() => data.value?.project)
+const hasIntro = computed(() => project.value?.intro?.length || project.value?.description)
 
-// Hero video first, then hero image (no fallback to the first asset, which
-// would show twice).
-const hero = computed(() =>
-  [project.value?.heroVideo, project.value?.heroImage]
-    .map(toMedia)
-    .find((media) => media.url || media.playbackId)
-)
-
-// The gallery, without a first item that repeats the hero (often the hero is
-// also the first asset).
-const galleryBlocks = computed(() => {
-  const blocks = project.value?.assets || []
-  const first = blocks[0] && toMedia(blocks[0])
-  const repeatsHero =
-    first && hero.value &&
-    ((first.url && first.url === hero.value.url) ||
-      (first.playbackId && first.playbackId === hero.value.playbackId))
-  return repeatsHero ? blocks.slice(1) : blocks
-})
+// The page shows no hero (the home card already does); the gallery is the
+// project's media, in order.
+const galleryBlocks = computed(() => project.value?.assets || [])
 
 watch(
   project,
@@ -116,37 +123,62 @@ onBeforeUnmount(() => {
          The page slides up over the persistent <HomeProjectIndex/> as a dark
          panel, followed by a viewport-tall transparent spacer that lets the
          panel scroll out of the top to reveal the index again. -->
-    <div data-overlay-panel class="dark relative min-h-screen bg-[#232323] pb-24 text-white">
+    <div data-overlay-panel class="dark relative min-h-screen bg-[#232323] pb-[25vh] text-white">
       <div v-if="pending" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Loading project…</div>
-      <div v-else-if="error" class="mx-auto max-w-3xl px-8 pt-8 text-sm">Unable to load project.</div>
+      <div v-else-if="error" class="mx-auto max-w-3xl px-8 pt-8 text-sm">
+        Unable to load project.
+      </div>
 
-      <article v-else-if="project" class="mx-auto max-w-[65.5rem] px-5 pt-40">
-        <header class="mx-auto max-w-[43rem] text-center">
+      <article v-else-if="project" class="mx-auto max-w-[65.5rem] px-5">
+        <header class="mx-auto max-w-[43rem] py-[20vh] text-center">
           <h1 class="project-display">{{ project.title }}</h1>
           <p v-if="project.subtitle || project.year" class="project-display text-white/45">
             {{ project.subtitle || project.year }}
           </p>
         </header>
 
-        <ul v-if="project.tags?.length" class="mt-24 flex flex-wrap justify-center gap-2">
-          <li v-for="tag in project.tags" :key="tag" class="rounded-full bg-white/10 px-4 py-2 text-sm leading-none">
-            {{ tag }}
+        <!-- Description: rich text (one size, links), else the old plain text. -->
+        <div v-if="hasIntro" class="project-prose project-intro mx-auto max-w-[43rem]">
+          <SanityContent v-if="project.intro?.length" :value="project.intro" />
+          <p v-else>{{ project.description }}</p>
+        </div>
+
+        <ul
+          v-if="project.categories?.length"
+          class="mx-auto flex max-w-[43rem] flex-wrap justify-center gap-2"
+          :class="{ 'mt-10': hasIntro }"
+        >
+          <li
+            v-for="category in project.categories"
+            :key="category"
+            class="rounded-[6px] bg-white/10 px-4 py-2 text-sm leading-none"
+          >
+            {{ category }}
           </li>
         </ul>
 
-        <figure v-if="hero" class="mt-8">
-          <ProjectMedia :media="hero" :alt="project.title" />
-        </figure>
-
-        <p v-if="project.description" class="project-prose mx-auto max-w-[43rem] py-16">
-          {{ project.description }}
-        </p>
-
-        <ProjectGallery :blocks="galleryBlocks" :title="project.title" :class="{ 'mt-8': !project.description }" />
+        <ProjectGallery :blocks="galleryBlocks" :title="project.title" class="mt-16" />
       </article>
     </div>
     <div class="h-screen" aria-hidden="true" />
   </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+.project-intro :deep(p + p) {
+  margin-top: 1em;
+}
+
+.project-intro :deep(a) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+  transition: opacity 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .project-intro :deep(a:hover) {
+    opacity: 0.6;
+  }
+}
+</style>
