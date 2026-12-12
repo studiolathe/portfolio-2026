@@ -7,7 +7,6 @@ export default defineNuxtConfig({
     '@nuxt/image',
     '@pinia/nuxt',
     'motion-v/nuxt',
-    '@nuxtjs/color-mode',
     // Vercel Web Analytics (page views). Enable Analytics on the project in
     // Vercel for it to collect.
     '@vercel/analytics/nuxt',
@@ -35,9 +34,6 @@ export default defineNuxtConfig({
     sanity: {
       projectId: 'rywcy2zu',
     },
-  },
-  colorMode: {
-    classSuffix: '', // Ensures the module uses the simple 'dark' class (e.g., <html class="dark">)
   },
   runtimeConfig: {
     public: {

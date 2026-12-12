@@ -451,15 +451,31 @@
 
 /* Project pages: the title/subtitle is large; the copy (the description and
    text blocks between media) is 18px, centred. */
+/* Below md the title steps down one size, to the 18px of the text
+   blocks; from md up it's the display size. */
 .project-display {
-  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
-  line-height: 1.15;
+  font-size: 1.125rem;
+  line-height: 1.3;
 }
 
+@media (width >= 48rem) {
+  .project-display {
+    font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+    line-height: 1.15;
+  }
+}
+
+/* Body size (text-sm) below md, 18px from md up. */
 .project-prose {
-  font-size: 1.125rem;
+  font-size: 0.875rem;
   line-height: 1.4;
   text-align: center;
+}
+
+@media (width >= 48rem) {
+  .project-prose {
+    font-size: 1.125rem;
+  }
 }
 
 /* Emphasis in project copy (e.g. credits) is set in the secondary colour,

@@ -7,7 +7,6 @@ if (siteMode.noindex) {
   useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
 }
 const router = useRouter()
-const colorMode = useColorMode()
 const flowLayout = useFlowLayout()
 
 // Stage scroll handoff: pages scroll inside .page-stage (or the window, for
@@ -137,27 +136,15 @@ const pageTransition = {
   },
 }
 
-// Set color mode based on route
-// watch(
-//   () => route.path,
-//   (newPath) => {
-//     if (newPath === '/info') {
-//       colorMode.value = 'dark'
-//     } else {
-//       colorMode.value = 'light'
-//     }
-//   },
-//   { immediate: true }
-// )
-
 useHead({
   title: 'Sam Turner',
-  meta: [{ name: 'description', content: 'My amazing site.' }],
+  meta: [
+    { name: 'description', content: 'My amazing site.' },
+    // Light only: no dark mode, and browsers shouldn't darken anything.
+    { name: 'color-scheme', content: 'light only' },
+  ],
   // Without JavaScript nothing triggers v-reveal, so show it all as is.
   noscript: [{ innerHTML: '<style>[data-reveal] > * { animation: none !important; }</style>' }],
-  bodyAttrs: {
-    class: 'dark:bg-black dark:text-white',
-  },
 })
 </script>
 
