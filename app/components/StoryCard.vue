@@ -42,10 +42,48 @@ const segments = computed(() => {
   return media.slice(0, MAX_SEGMENTS)
 })
 
-// -1: showing the hero. Hover media mounts on first hover only, so cards
-// that are never hovered never load it.
+// -1: showing the hero. Hover media mounts on first hover (or, on touch, as
+// the card nears the screen), so cards nobody reaches never load it.
 const active = ref(-1)
 const primed = ref(false)
+
+// What's on screen lags what's asked for: a new image or video only replaces
+// the current one once it has loaded, so a swap never flashes the hero (or an
+// empty frame) while the next one arrives.
+const shown = ref(-1)
+const ready = reactive(new Set())
+
+function markReady(index) {
+  ready.add(index)
+}
+
+// A video that never reports it has loaded (e.g. autoplay blocked in Low
+// Power Mode) still shows after a moment, on its poster frame.
+const READY_FALLBACK_MS = 700
+let fallbackTimer = 0
+watch(active, (index) => {
+  clearTimeout(fallbackTimer)
+  if (index < 0 || ready.has(index)) return
+  fallbackTimer = setTimeout(() => markReady(index), READY_FALLBACK_MS)
+})
+onBeforeUnmount(() => clearTimeout(fallbackTimer))
+
+watch(
+  () => [active.value, ready.has(active.value)],
+  ([index, isReady]) => {
+    if (index < 0 || isReady) shown.value = index
+  }
+)
+
+// Sanity images at a size that fits the card, not the full-resolution original.
+const CARD_SIZES = '(min-width: 48rem) 60vw, 85vw'
+function cardSrcset(url) {
+  if (!url?.includes('cdn.sanity.io')) return undefined
+  return [600, 900, 1200, 1800].map((w) => `${url}?w=${w}&fit=max&auto=format ${w}w`).join(', ')
+}
+function cardSrc(url) {
+  return url?.includes('cdn.sanity.io') ? `${url}?w=1200&fit=max&auto=format` : url
+}
 const cursorShown = ref(false)
 const cursorEl = ref(null)
 
@@ -63,6 +101,13 @@ const touchFrames = computed(() => {
     seen.add(key)
     return true
   })
+})
+
+// On touch, the next frame's video mounts early so it's buffered before the tap.
+const upcoming = computed(() => {
+  if (!touch.value || !primed.value) return -1
+  const next = touchFrames.value[(frame.value + 1) % touchFrames.value.length]
+  return next === hero.value ? -1 : segments.value.indexOf(next)
 })
 
 const bars = computed(() => (touch.value ? touchFrames.value : segments.value))
@@ -97,11 +142,35 @@ let cursorFrame = 0
 let lastFrameTime = 0
 let reducedMotion = false
 
+const mediaEl = ref(null)
+let nearObserver
+
 onMounted(() => {
   reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   touch.value = window.matchMedia('(hover: none)').matches
 })
-onBeforeUnmount(() => cancelAnimationFrame(cursorFrame))
+
+// Touch has no hover to warm things up: start loading the card's other
+// images as it comes near the screen, so the first tap is instant. (Waits
+// for the project's media, which can arrive after mount.)
+watch(
+  () => touch.value && touchFrames.value.length > 1 && !primed.value && mediaEl.value,
+  (shouldWatch) => {
+    nearObserver?.disconnect()
+    if (!shouldWatch) return
+    nearObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) primed.value = true
+      },
+      { rootMargin: '50% 100%' }
+    )
+    nearObserver.observe(mediaEl.value)
+  }
+)
+onBeforeUnmount(() => {
+  cancelAnimationFrame(cursorFrame)
+  nearObserver?.disconnect()
+})
 
 function writeCursor() {
   if (cursorEl.value) cursorEl.value.style.translate = `${cursorPos.x}px ${cursorPos.y}px`
@@ -193,6 +262,7 @@ function onLeave() {
     <!-- The media panel: the scrub and the cursor pill both live here, so
          zones and the pill's bounds are measured against it alone. -->
     <div
+      ref="mediaEl"
       class="story-card-media relative aspect-square"
       :class="{
         'is-linked': linked,
@@ -217,7 +287,9 @@ function onLeave() {
             />
             <img
               v-else-if="hero?.url"
-              :src="hero.url"
+              :src="cardSrc(hero.url)"
+              :srcset="cardSrcset(hero.url)"
+              :sizes="CARD_SIZES"
               :alt="project.title"
               :width="hero.width"
               :height="hero.height"
@@ -227,20 +299,32 @@ function onLeave() {
           </div>
 
           <!-- Hover media, stacked over the hero. Images stay mounted once primed
-         so scrubbing back is instant; only the active video is mounted. -->
+               so going back is instant; a video is mounted only while it's
+               wanted or on screen. Each layer shows only once it has loaded. -->
           <div v-if="primed" class="absolute inset-0" aria-hidden="true">
             <template v-for="(media, index) in segments" :key="index">
               <MuxVideo
-                v-if="media.playbackId && index === active"
+                v-if="
+                  media.playbackId && (index === active || index === shown || index === upcoming)
+                "
                 :playback-id="media.playbackId"
-                class="story-card-fill story-card-layer is-active"
+                class="story-card-fill story-card-layer"
+                :class="{ 'is-active': index === shown }"
+                @loadeddata="markReady(index)"
+                @playing="markReady(index)"
+                @vue:unmounted="ready.delete(index)"
               />
               <img
                 v-else-if="media.url"
-                :src="media.url"
+                :src="cardSrc(media.url)"
+                :srcset="cardSrcset(media.url)"
+                :sizes="CARD_SIZES"
                 alt=""
+                decoding="async"
                 class="story-card-fill story-card-layer"
-                :class="{ 'is-active': index === active }"
+                :class="{ 'is-active': index === shown }"
+                @load="markReady(index)"
+                @error="markReady(index)"
               />
             </template>
           </div>
