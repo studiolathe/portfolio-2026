@@ -15,6 +15,9 @@ import { useProjectStore } from '~/stores/project'
 // Cursor: with a mouse, the pointer becomes a round pill with an expand icon that follows it
 // across the media (moved by transform, outside Vue's render loop).
 //
+// Bars: the bar area splits into 10 equal columns and each bar takes one,
+// from the left, so bars are the same width on every card.
+//
 // Title and subtitle sit below the media, outside it.
 //
 // Touch screens (no hover): tap the right of the image for the next one, the
@@ -47,34 +50,9 @@ const segments = computed(() => {
 const active = ref(-1)
 const primed = ref(false)
 
-// What's on screen lags what's asked for: a new image or video only replaces
-// the current one once it has loaded, so a swap never flashes the hero (or an
-// empty frame) while the next one arrives.
-const shown = ref(-1)
-const ready = reactive(new Set())
-
-function markReady(index) {
-  ready.add(index)
-}
-
-// A video that never reports it has loaded (e.g. autoplay blocked in Low
-// Power Mode) still shows after a moment, on its poster frame.
-const READY_FALLBACK_MS = 700
-let fallbackTimer = 0
-watch(active, (index) => {
-  clearTimeout(fallbackTimer)
-  if (index < 0 || ready.has(index)) return
-  fallbackTimer = setTimeout(() => markReady(index), READY_FALLBACK_MS)
-})
-onBeforeUnmount(() => clearTimeout(fallbackTimer))
-
-watch(
-  () => [active.value, ready.has(active.value)],
-  ([index, isReady]) => {
-    if (index < 0 || isReady) shown.value = index
-  }
-)
-
+// Swaps are instant, like a carousel: the chosen slide shows at once and
+// everything else, the hero included, is hidden. Preloading (below) is what
+// keeps the next slide from arriving blank.
 // Sanity images at a size that fits the card, not the full-resolution original.
 const CARD_SIZES = '(min-width: 48rem) 60vw, 85vw'
 function cardSrcset(url) {
@@ -279,7 +257,7 @@ function onLeave() {
       <!-- Everything visual is clipped to the card's rounded rect here. -->
       <div class="absolute inset-0 overflow-hidden rounded-[6px] bg-black/5">
         <div class="absolute inset-0">
-          <div class="absolute inset-0">
+          <div class="story-card-hero absolute inset-0" :class="{ 'is-hidden': active >= 0 }">
             <MuxVideo
               v-if="hero?.playbackId"
               :playback-id="hero.playbackId"
@@ -300,19 +278,14 @@ function onLeave() {
 
           <!-- Hover media, stacked over the hero. Images stay mounted once primed
                so going back is instant; a video is mounted only while it's
-               wanted or on screen. Each layer shows only once it has loaded. -->
+               showing or (on touch) up next. -->
           <div v-if="primed" class="absolute inset-0" aria-hidden="true">
             <template v-for="(media, index) in segments" :key="index">
               <MuxVideo
-                v-if="
-                  media.playbackId && (index === active || index === shown || index === upcoming)
-                "
+                v-if="media.playbackId && (index === active || index === upcoming)"
                 :playback-id="media.playbackId"
                 class="story-card-fill story-card-layer"
-                :class="{ 'is-active': index === shown }"
-                @loadeddata="markReady(index)"
-                @playing="markReady(index)"
-                @vue:unmounted="ready.delete(index)"
+                :class="{ 'is-active': index === active }"
               />
               <img
                 v-else-if="media.url"
@@ -322,9 +295,7 @@ function onLeave() {
                 alt=""
                 decoding="async"
                 class="story-card-fill story-card-layer"
-                :class="{ 'is-active': index === shown }"
-                @load="markReady(index)"
-                @error="markReady(index)"
+                :class="{ 'is-active': index === active }"
               />
             </template>
           </div>
@@ -341,7 +312,7 @@ function onLeave() {
           <span
             v-for="(media, index) in bars"
             :key="index"
-            class="story-card-bar h-[3px] flex-1 rounded-full"
+            class="story-card-bar h-[3px] w-[calc((100%-36px)/10)] flex-none rounded-full"
             :class="{ 'is-active': index === activeBar }"
           />
         </div>
@@ -396,6 +367,10 @@ function onLeave() {
 .story-card-layer {
   position: absolute;
   inset: 0;
+  opacity: 0;
+}
+
+.story-card-hero.is-hidden {
   opacity: 0;
 }
 
