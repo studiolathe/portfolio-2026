@@ -94,10 +94,12 @@ function onScroll(event) {
 // page sets the title on the server, so showing it there would mismatch on
 // hydration (it fades in instead).
 const lastProjectTitle = ref('')
+// Keyed off the project (its slug), not the route: the page sets these
+// before the header's route has switched to /projects/…
 watch(
-  () => projectStore.currentProjectTitle,
-  (title) => {
-    if (title && route.path.startsWith('/projects/')) lastProjectTitle.value = title
+  () => [projectStore.currentProjectSlug, projectStore.currentProjectTitle],
+  ([slug, title]) => {
+    if (slug && title) lastProjectTitle.value = title
   },
   { immediate: true }
 )

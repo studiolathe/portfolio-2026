@@ -154,7 +154,7 @@ function onLeave() {
 
         <div
           v-if="segments.length > 1"
-          class="story-card-bars absolute inset-x-3 top-3 flex gap-1"
+          class="story-card-bars absolute inset-x-3 bottom-3 flex gap-1"
           :class="{ 'is-visible': active >= 0 }"
           aria-hidden="true"
         >

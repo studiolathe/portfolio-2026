@@ -88,7 +88,13 @@ const isHomeHidden = computed(
     <div class="flex min-h-screen flex-col pt-6 pb-32 text-sm leading-[1.4] md:pb-40">
       <div class="home-col">
         <DetailRow v-reveal>
-          <template #label>Sam Turner</template>
+          <!-- Below md the row stacks, so Résumé moves up beside the name. -->
+          <template #label>
+            <div class="flex justify-between gap-6">
+              <span>Sam Turner</span>
+              <span v-if="!holding" class="md:hidden">Résumé</span>
+            </div>
+          </template>
           <div class="flex justify-between gap-6">
             <p>
               Design Director &amp; Developer<br />
@@ -96,7 +102,7 @@ const isHomeHidden = computed(
                 sam[at]studiolathe.com
               </a>
             </p>
-            <p v-if="!holding" class="text-right">Résumé</p>
+            <p v-if="!holding" class="hidden text-right md:block">Résumé</p>
           </div>
         </DetailRow>
 
@@ -153,6 +159,7 @@ const isHomeHidden = computed(
             v-reveal
             class="experience-role"
             :label="index === 0 ? 'Experience' : ''"
+            :label-class="index === 0 ? 'max-md:pb-7' : ''"
             :date="role.dates"
           >
             <p>

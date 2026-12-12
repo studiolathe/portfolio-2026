@@ -9,12 +9,14 @@ const props = defineProps({
   label: { type: String, default: '' },
   date: { type: String, default: '' },
   wide: { type: Boolean, default: false },
+  // Extra classes for the label cell (e.g. spacing when the row stacks).
+  labelClass: { type: [String, Array, Object], default: '' },
 })
 </script>
 
 <template>
   <div class="grid grid-cols-1 gap-x-4 py-1.5 md:grid-cols-4">
-    <div :class="{ 'md:col-span-2': !props.date && !props.wide }">
+    <div :class="[{ 'md:col-span-2': !props.date && !props.wide }, props.labelClass]">
       <slot name="label">{{ props.label }}</slot>
     </div>
     <div v-if="props.date" class="text-black/50 tabular-nums">{{ props.date }}</div>
