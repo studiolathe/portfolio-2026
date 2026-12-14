@@ -7,7 +7,7 @@ import { useProjectStore } from '~/stores/project'
 // overlay above the home.
 //
 // Hover scrub: the card splits into equal left-to-right zones, one per hover
-// asset (the project's "Card hover media", else its first 6 gallery assets).
+// asset (the project's "Card hover media", else its first 10 gallery assets).
 // The pointer's zone picks the asset; bars along the bottom show which. The
 // swap is instant, because scrubbing changes it constantly. Leaving the card
 // returns to the hero.
@@ -31,7 +31,8 @@ const props = defineProps({
   current: { type: Boolean, default: false },
 })
 
-const MAX_SEGMENTS = 6
+// Also the bar area's column count, so a full set of bars fills its width.
+const MAX_SEGMENTS = 10
 
 const projectStore = useProjectStore()
 
@@ -75,12 +76,14 @@ const pressed = ref(false)
 const mediaKey = (m) => m?.playbackId || m?.url
 const touchFrames = computed(() => {
   const seen = new Set()
-  return [hero.value, ...segments.value].filter((m) => {
-    const key = mediaKey(m)
-    if (!key || seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+  return [hero.value, ...segments.value]
+    .filter((m) => {
+      const key = mediaKey(m)
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .slice(0, MAX_SEGMENTS)
 })
 
 // On touch, the next frame's video mounts early so it's buffered before the tap.
@@ -90,8 +93,9 @@ const upcoming = computed(() => {
   return next === hero.value ? -1 : segments.value.indexOf(next)
 })
 
-// Videos stay mounted once shown and pause while another frame is showing,
-// so coming back resumes where it was rather than starting over.
+// Videos stay mounted once shown (no reload flash). Whenever one is swapped
+// out it pauses and rewinds to VIDEO_START, the frame its still shows, so
+// every time it comes back it plays from the start.
 const seenVideos = reactive(new Set())
 watch(active, (index) => {
   if (index >= 0 && segments.value[index]?.playbackId) seenVideos.add(index)
@@ -99,8 +103,12 @@ watch(active, (index) => {
 
 function syncPlayback() {
   mediaEl.value?.querySelectorAll('mux-video[data-segment]').forEach((video) => {
-    if (Number(video.dataset.segment) === active.value) video.play?.()?.catch?.(() => {})
-    else video.pause?.()
+    if (Number(video.dataset.segment) === active.value) {
+      video.play?.()?.catch?.(() => {})
+      return
+    }
+    video.pause?.()
+    if (video.currentTime !== VIDEO_START) video.currentTime = VIDEO_START
   })
 }
 watch([active, upcoming], () => nextTick(syncPlayback))

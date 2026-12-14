@@ -136,10 +136,29 @@ const pageTransition = {
   },
 }
 
+// Share previews: crawlers need an absolute image URL, so it's built from
+// the host serving the page (smtrnr.com or resume.smtrnr.com).
+const DESCRIPTION = 'Design Director & Developer'
+const ogImage = `${useRequestURL().origin}/og-image.png`
+useSeoMeta({
+  description: DESCRIPTION,
+  ogType: 'website',
+  ogSiteName: 'Sam Turner',
+  ogTitle: 'Sam Turner',
+  ogDescription: DESCRIPTION,
+  ogImage,
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogImageAlt: 'A hand-drawn smiling face on yellow',
+  twitterCard: 'summary_large_image',
+  twitterTitle: 'Sam Turner',
+  twitterDescription: DESCRIPTION,
+  twitterImage: ogImage,
+})
+
 useHead({
   title: 'Sam Turner',
   meta: [
-    { name: 'description', content: 'My amazing site.' },
     // Light only: no dark mode, and browsers shouldn't darken anything.
     { name: 'color-scheme', content: 'light only' },
   ],

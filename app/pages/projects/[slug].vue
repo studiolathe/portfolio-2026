@@ -1,4 +1,5 @@
 <script setup lang="js">
+import { Link } from 'lucide-vue-next'
 import { useProjectStore } from '~/stores/project'
 
 definePageMeta({
@@ -46,6 +47,7 @@ const query = groq`{
     slug,
     year,
     client,
+    liveUrl,
     intro,
     description,
     "categories": coalesce(categories[]->title, [category->title])[defined(@)],
@@ -66,6 +68,15 @@ const { data, pending, error } = await useSanityQuery(query, { slug }, { perspec
 
 const project = computed(() => data.value?.project)
 const hasIntro = computed(() => project.value?.intro?.length || project.value?.description)
+
+// The live site's link text: its bare host, e.g. "sunday.ai".
+const liveHost = computed(() => {
+  try {
+    return new URL(project.value?.liveUrl).hostname.replace(/^www\./, '')
+  } catch {
+    return null
+  }
+})
 
 // The page shows no hero (the home card already does); the gallery is the
 // project's media, in order.
@@ -176,6 +187,20 @@ onBeforeUnmount(() => {
         </ul>
 
         <ProjectGallery :blocks="galleryBlocks" :title="project.title" class="mt-10" />
+
+        <!-- The live site closes the page, in the tags' grey treatment. -->
+        <div v-if="liveHost" v-reveal class="mt-16 flex justify-center">
+          <a
+            :href="project.liveUrl"
+            target="_blank"
+            rel="noopener"
+            class="project-live inline-flex items-center gap-2 rounded-[6px] bg-white/10 py-2 pr-3 pl-4 text-sm leading-none"
+          >
+            {{ liveHost }}
+            <Link class="size-3.5" :stroke-width="2" aria-hidden="true" />
+            <span class="sr-only">(opens in a new tab)</span>
+          </a>
+        </div>
       </article>
     </div>
     <div class="h-screen" aria-hidden="true" />
@@ -201,9 +226,28 @@ onBeforeUnmount(() => {
   transition: opacity 150ms ease;
 }
 
+.project-live {
+  transition:
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms ease;
+}
+
+.project-live:active {
+  transform: scale(0.97);
+}
+
+.project-live:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .project-intro :deep(a:hover) {
     opacity: 0.6;
+  }
+
+  .project-live:hover {
+    background-color: rgb(255 255 255 / 0.16);
   }
 }
 </style>
