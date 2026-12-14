@@ -1,4 +1,22 @@
+import { createElement } from 'react'
 import { defineType, defineField, defineArrayMember } from 'sanity'
+
+// A still from a Mux video for list previews, so videos are recognisable at a
+// glance. 1s in, the same frame the site's video stills use.
+const muxThumb = (playbackId) =>
+  playbackId
+    ? createElement('img', {
+        src: `https://image.mux.com/${playbackId}/thumbnail.webp?time=1&width=160`,
+        alt: '',
+        style: { width: '100%', height: '100%', objectFit: 'cover' },
+      })
+    : undefined
+
+const formatDuration = (seconds) => {
+  if (!seconds) return null
+  const s = Math.round(seconds)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
 
 // How wide a gallery block sits on desktop. Blocks flow left to right and
 // wrap, so two halves (or three thirds) in a row sit side by side. On mobile
@@ -175,10 +193,19 @@ export const project = defineType({
             blockWidth,
           ],
           preview: {
-            select: { caption: 'caption', width: 'width' },
-            prepare: ({ caption, width }) => ({
-              title: caption || 'Video',
-              subtitle: `Video · ${WIDTH_LABEL[width] || 'Full'}`,
+            select: {
+              caption: 'caption',
+              width: 'width',
+              playbackId: 'video.asset.playbackId',
+              filename: 'video.asset.filename',
+              duration: 'video.asset.data.duration',
+            },
+            prepare: ({ caption, width, playbackId, filename, duration }) => ({
+              title: caption || filename || 'Video',
+              subtitle: ['Video', WIDTH_LABEL[width] || 'Full', formatDuration(duration)]
+                .filter(Boolean)
+                .join(' · '),
+              media: muxThumb(playbackId),
             }),
           },
         }),
@@ -212,10 +239,10 @@ export const project = defineType({
             }),
           ],
           preview: {
-            select: { items: 'items', media: 'items.0' },
-            prepare: ({ items, media }) => ({
+            select: { items: 'items', media: 'items.0', playbackId: 'items.0.asset.playbackId' },
+            prepare: ({ items, media, playbackId }) => ({
               title: `Media row (${Object.keys(items || {}).length})`,
-              media,
+              media: muxThumb(playbackId) || media,
             }),
           },
         }),
