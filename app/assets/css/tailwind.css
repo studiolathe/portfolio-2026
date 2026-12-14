@@ -469,11 +469,13 @@
   }
 }
 
-/* Body size (text-sm) below md, 18px from md up. */
+/* Body size (text-sm) below md, 18px from md up. `pretty` stops a lone word
+   sitting on the last line (inherited by the paragraphs inside). */
 .project-prose {
   font-size: 0.875rem;
   line-height: 1.4;
   text-align: center;
+  text-wrap: pretty;
 }
 
 @media (width >= 48rem) {
